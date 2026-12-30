@@ -3,12 +3,13 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -p 3000 -H 0.0.0.0",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -p 3000 -H 0.0.0.0",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@ekhamari/shared": "*",
     "firebase": "^13.5.1",
     "lucide-react": "^0.468.0",
     "next": "^15.1.6",
