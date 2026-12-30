@@ -18,7 +18,7 @@ const PORTALS = [
     description: 'মানসম্মত পশুখাদ্যের তালিকা, ভেরিফায়েড সরবরাহকারী ও খামারিদের সম্মিলিত ক্রয়ে সাশ্রয়।',
     icon: ShoppingBag,
     color: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    href: '/dashboard',
+    href: '/dashboard/feeds',
   },
   {
     title: 'Smart Ration Calculator',
@@ -58,7 +58,7 @@ const PORTALS = [
     description: 'খামারের আধুনিক যন্ত্রপাতি ও সরঞ্জামের তালিকা, সার্চ/ফিল্টার এবং সহজ অর্ডার সিস্টেম।',
     icon: Wrench,
     color: 'bg-teal-50 text-teal-700 border-teal-200',
-    href: '/dashboard',
+    href: '/dashboard/equipment',
   },
 ];
 

@@ -7,6 +7,8 @@ import {
   Calculator,
   QrCode,
   Wallet,
+  ShoppingBag,
+  Wrench,
   Sprout,
   Home,
   LogIn,
@@ -20,6 +22,8 @@ const NAV_ITEMS = [
   { href: '/dashboard', label: 'ড্যাশবোর্ড', icon: LayoutDashboard },
   { href: '/dashboard/cattle', label: 'পশুর প্রোফাইল ও QR', icon: QrCode },
   { href: '/dashboard/ration', label: 'রেশন ক্যালকুলেটর', icon: Calculator },
+  { href: '/dashboard/feeds', label: 'পশুখাদ্য ও যৌথ ক্রয়', icon: ShoppingBag },
+  { href: '/dashboard/equipment', label: 'খামারি ইকুইপমেন্টস', icon: Wrench },
   { href: '/dashboard/ledger', label: 'আয়-ব্যয়ের খাতা', icon: Wallet },
 ];
 

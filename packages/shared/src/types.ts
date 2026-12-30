@@ -70,3 +70,34 @@ export interface LedgerEntry {
   description: string;
   date: string;
 }
+
+export type FeedCategory = 'concentrate' | 'mineral' | 'fodder' | 'supplement';
+
+export interface FeedProduct {
+  id: string;
+  name: string;
+  category: FeedCategory;
+  supplierName: string;
+  supplierLocation: string;
+  unit: string;
+  regularPriceBdt: number;
+  groupBuyPriceBdt: number;
+  minGroupQty: number;
+  joinedQty: number;
+  deadline: string;
+  inStock: boolean;
+}
+
+export type EquipmentCategory = 'milking' | 'chaff_cutter' | 'cooling' | 'mat' | 'pump' | 'other';
+
+export interface EquipmentItem {
+  id: string;
+  name: string;
+  category: EquipmentCategory;
+  sellerName: string;
+  location: string;
+  priceBdt: number;
+  warrantyMonths: number;
+  inStock: boolean;
+  description: string;
+}
