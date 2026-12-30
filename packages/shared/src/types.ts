@@ -101,3 +101,64 @@ export interface EquipmentItem {
   inStock: boolean;
   description: string;
 }
+
+export interface CattleListing {
+  id: string;
+  qrCodeId: string;
+  title: string;
+  breed: CattleBreed;
+  purpose: CattlePurpose;
+  ageMonths: number;
+  weightKg: number;
+  priceBdt: number;
+  location: string;
+  sellerName: string;
+  sellerPhone: string;
+  vaccinated: boolean;
+  dailyMilkLiters?: number;
+}
+
+export interface RakhalProfile {
+  id: string;
+  name: string;
+  district: string;
+  experienceYears: number;
+  skills: string[];
+  expectedSalaryBdt: number;
+  available: boolean;
+  phone: string;
+}
+
+export interface JobPosting {
+  id: string;
+  farmName: string;
+  location: string;
+  title: string;
+  salaryBdt: number;
+  accommodation: boolean;
+  postedDate: string;
+  requirements: string;
+}
+
+export interface VetProfile {
+  id: string;
+  name: string;
+  specialty: string;
+  qualification: string;
+  experienceYears: number;
+  feeBdt: number;
+  availableOnline: boolean;
+  rating: number;
+}
+
+export interface VetAppointment {
+  id: string;
+  vetId: string;
+  vetName: string;
+  mode: 'video' | 'audio';
+  cattleTag: string;
+  symptoms: string;
+  scheduledDate: string;
+  feeBdt: number;
+  status: 'pending' | 'confirmed';
+}

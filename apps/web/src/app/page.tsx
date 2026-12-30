@@ -34,7 +34,7 @@ const PORTALS = [
     description: 'অভিজ্ঞ পশুচিকিৎসকের প্রোফাইল, অ্যাপয়েন্টমেন্ট এবং অডিও/ভিডিও পরামর্শ ও চিকিৎসা ইতিহাস।',
     icon: Stethoscope,
     color: 'bg-sky-50 text-sky-700 border-sky-200',
-    href: '/dashboard',
+    href: '/dashboard/tele-vet',
   },
   {
     title: 'Digital Cattle Marketplace',
@@ -42,7 +42,7 @@ const PORTALS = [
     description: 'গবাদিপশুর ডিজিটাল QR আইডি, ছবি/ভিডিও, স্বাস্থ্য তথ্য ও সরাসরি ক্রেতা-বিক্রেতা যোগাযোগ।',
     icon: QrCode,
     color: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-    href: '/dashboard/cattle',
+    href: '/dashboard/marketplace',
   },
   {
     title: 'Amar Rakhal',
@@ -50,7 +50,7 @@ const PORTALS = [
     description: 'দক্ষ রাখাল ও খামার কর্মীর প্রোফাইল, কাজের বিজ্ঞপ্তি এবং সহজ আবেদন/ম্যাচিং ব্যবস্থা।',
     icon: Users,
     color: 'bg-rose-50 text-rose-700 border-rose-200',
-    href: '/dashboard',
+    href: '/dashboard/rakhal',
   },
   {
     title: 'Farm Equipment Marketplace',
