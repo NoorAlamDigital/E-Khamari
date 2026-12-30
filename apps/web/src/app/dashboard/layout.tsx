@@ -1,5 +1,6 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -19,6 +20,8 @@ import {
   LogOut,
   Cloud,
   HardDrive,
+  Menu,
+  X,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 
@@ -38,12 +41,157 @@ const NAV_ITEMS = [
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, profile, signOut, isConfigured } = useAuth();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Close mobile drawer when route changes
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
+  const authFooter = (
+    <div className="flex flex-col gap-2.5 p-3 m-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+      <div className="flex items-center gap-1.5 font-semibold">
+        {user && isConfigured ? (
+          <>
+            <Cloud className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <span className="text-emerald-700">Firestore লাইভ সিংক</span>
+          </>
+        ) : (
+          <>
+            <HardDrive className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+            <span className="text-amber-700">লোকাল সেভ মোড</span>
+          </>
+        )}
+      </div>
+
+      {user ? (
+        <div className="space-y-2">
+          <div className="text-slate-700 truncate">
+            <p className="font-semibold truncate">
+              {profile?.name || user.displayName || 'ব্যবহারকারী'}
+            </p>
+            <p className="text-[11px] text-slate-500 truncate">{user.email}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => signOut()}
+            className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 font-medium hover:bg-slate-100 transition-colors"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            লগআউট
+          </button>
+        </div>
+      ) : (
+        <Link
+          href="/login"
+          className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700 transition-colors"
+        >
+          <LogIn className="w-3.5 h-3.5" />
+          লগইন / রেজিস্টার
+        </Link>
+      )}
+    </div>
+  );
+
+  const navList = (
+    <nav className="p-3 flex flex-col gap-1 overflow-y-auto flex-1">
+      {NAV_ITEMS.map((item) => {
+        const Icon = item.icon;
+        const active = pathname === item.href;
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-colors ${
+              active
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            <Icon className="w-4 h-4 shrink-0" />
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+
+  const currentLabel =
+    NAV_ITEMS.find((item) => item.href === pathname)?.label || 'ড্যাশবোর্ড';
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-slate-50">
-      {/* Sidebar */}
-      <aside className="w-full md:w-64 bg-white border-b md:border-b-0 md:border-r border-slate-200 flex flex-col">
-        <div className="h-16 px-5 flex items-center justify-between border-b border-slate-200">
+      {/* Mobile Top Header */}
+      <header className="md:hidden sticky top-0 z-30 h-14 px-4 bg-white/95 backdrop-blur border-b border-slate-200 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            className="p-2 -ml-2 rounded-lg text-slate-700 hover:bg-slate-100"
+            aria-label="মেনু খুলুন"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+          <Link href="/" className="flex items-center gap-2 shrink-0">
+            <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center">
+              <Sprout className="w-4 h-4" />
+            </div>
+            <span className="font-bold text-sm text-slate-900 truncate">{currentLabel}</span>
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Link
+            href="/"
+            className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-emerald-700"
+            title="মূল ওয়েবসাইট"
+          >
+            <Home className="w-4 h-4" />
+          </Link>
+          {!user && (
+            <Link
+              href="/login"
+              className="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold"
+            >
+              লগইন
+            </Link>
+          )}
+        </div>
+      </header>
+
+      {/* Mobile Slide-Over Drawer */}
+      {mobileOpen && (
+        <div className="md:hidden fixed inset-0 z-50 flex">
+          <div
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px]"
+            onClick={() => setMobileOpen(false)}
+          />
+          <aside className="relative w-72 max-w-[85vw] h-full bg-white shadow-xl flex flex-col">
+            <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200">
+              <Link href="/" className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center">
+                  <Sprout className="w-4 h-4" />
+                </div>
+                <span className="font-bold text-slate-900">e-KHAMARI</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
+                aria-label="মেনু বন্ধ করুন"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            {navList}
+            {authFooter}
+          </aside>
+        </div>
+      )}
+
+      {/* Desktop Sticky Sidebar */}
+      <aside className="hidden md:flex md:sticky md:top-0 md:h-screen w-64 shrink-0 bg-white border-r border-slate-200 flex-col">
+        <div className="h-16 px-5 flex items-center justify-between border-b border-slate-200 shrink-0">
           <Link href="/" className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center">
               <Sprout className="w-4 h-4" />
@@ -58,72 +206,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <Home className="w-4 h-4" />
           </Link>
         </div>
-
-        <nav className="p-3 flex md:flex-col gap-1.5 overflow-x-auto">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-colors ${
-                  active
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="hidden md:flex flex-col gap-2.5 mt-auto p-3 m-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-          <div className="flex items-center gap-1.5 font-semibold">
-            {user && isConfigured ? (
-              <>
-                <Cloud className="w-3.5 h-3.5 text-emerald-600" />
-                <span className="text-emerald-700">Firestore লাইভ সিংক</span>
-              </>
-            ) : (
-              <>
-                <HardDrive className="w-3.5 h-3.5 text-amber-600" />
-                <span className="text-amber-700">লোকাল সেভ মোড</span>
-              </>
-            )}
-          </div>
-
-          {user ? (
-            <div className="space-y-2">
-              <div className="text-slate-700 truncate">
-                <p className="font-semibold truncate">{profile?.name || user.displayName || 'ব্যবহারকারী'}</p>
-                <p className="text-[11px] text-slate-500 truncate">{user.email}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => signOut()}
-                className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-medium hover:bg-slate-100 transition-colors"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                লগআউট
-              </button>
-            </div>
-          ) : (
-            <Link
-              href="/login"
-              className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700 transition-colors"
-            >
-              <LogIn className="w-3.5 h-3.5" />
-              লগইন / রেজিস্টার
-            </Link>
-          )}
-        </div>
+        {navList}
+        {authFooter}
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto">{children}</main>
+      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto">
+        {children}
+      </main>
     </div>
   );
 }

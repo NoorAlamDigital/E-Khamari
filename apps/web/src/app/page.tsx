@@ -73,8 +73,8 @@ export default function HomePage() {
               <Sprout className="w-5 h-5" />
             </div>
             <div>
-              <span className="font-bold text-lg tracking-tight text-slate-900">e-KHAMARI</span>
-              <span className="ml-2 text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+              <span className="font-bold text-base sm:text-lg tracking-tight text-slate-900">e-KHAMARI</span>
+              <span className="hidden sm:inline-block ml-2 text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                 স্মার্ট খামারি
               </span>
             </div>
@@ -94,7 +94,7 @@ export default function HomePage() {
 
           <Link
             href="/dashboard"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition-colors shadow-sm"
+            className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs sm:text-sm font-semibold hover:bg-emerald-700 transition-colors shadow-sm shrink-0"
           >
             ওয়েব অ্যাপ খুলুন
             <ArrowRight className="w-4 h-4" />
@@ -104,17 +104,17 @@ export default function HomePage() {
 
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-900 text-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-28">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 lg:py-28">
           <div className="max-w-3xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-700/60 border border-emerald-500/40 text-emerald-100 text-xs font-medium mb-6">
-              <ShieldCheck className="w-4 h-4" />
+              <ShieldCheck className="w-4 h-4 shrink-0" />
               SFAS Agro Products — ডিজিটাল প্রাণিসম্পদ প্ল্যাটফর্ম
             </div>
-            <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
               আধুনিক খামার ব্যবস্থাপনায় <br />
               <span className="text-amber-300">স্মার্ট খামারি (e-KHAMARI)</span>
             </h1>
-            <p className="mt-5 text-lg text-emerald-100 leading-relaxed">
+            <p className="mt-5 text-base sm:text-lg text-emerald-100 leading-relaxed">
               পশুর ডিজিটাল প্রোফাইল ও QR শনাক্তকরণ থেকে শুরু করে দৈনিক রেশন ক্যালকুলেটর,
               টেলি-ভেট চিকিৎসা, যৌথ খাদ্য ক্রয় এবং ডিজিটাল গরুর হাট—সবকিছু এক প্ল্যাটফর্মে।
             </p>
@@ -186,7 +186,7 @@ export default function HomePage() {
       <section id="core" className="bg-white border-y border-slate-200 py-14">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <h2 className="text-2xl font-bold text-slate-900 mb-8 text-center">কোর খামার ব্যবস্থাপনা ফিচার</h2>
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-center">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4 text-center">
             {[
               'খামার ও পশুর ডিজিটাল প্রোফাইল',
               'স্বাস্থ্য ও টিকা রেকর্ড',

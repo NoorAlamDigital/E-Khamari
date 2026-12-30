@@ -124,7 +124,7 @@ export default function CattlePage() {
       {/* Add Cattle Form */}
       <form
         onSubmit={handleAdd}
-        className="bg-white rounded-2xl p-5 border border-slate-200 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end"
+        className="bg-white rounded-2xl p-5 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
       >
         <div>
           <label className="block text-xs font-medium text-slate-600 mb-1">ট্যাগ নম্বর *</label>

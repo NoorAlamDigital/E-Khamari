@@ -192,17 +192,17 @@ export default function RationCalculatorPage() {
 
         {/* Result Panel */}
         <div className="lg:col-span-7 space-y-4">
-          <div className="bg-gradient-to-br from-emerald-800 to-teal-900 text-white rounded-2xl p-6 shadow-sm">
-            <div className="flex items-center justify-between">
+          <div className="bg-gradient-to-br from-emerald-800 to-teal-900 text-white rounded-2xl p-5 sm:p-6 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <p className="text-emerald-200 text-xs font-medium uppercase tracking-wider">
                   দৈনিক মোট ড্রাই ম্যাটার (DM) চাহিদা
                 </p>
-                <p className="text-3xl font-extrabold mt-1">{result.dryMatterKg} কেজি / দিন</p>
+                <p className="text-2xl sm:text-3xl font-extrabold mt-1">{result.dryMatterKg} কেজি / দিন</p>
               </div>
-              <div className="text-right">
+              <div className="sm:text-right">
                 <p className="text-emerald-200 text-xs">আনুমানিক দৈনিক খরচ</p>
-                <p className="text-2xl font-bold text-amber-300">৳ {result.estimatedDailyCostBdt}</p>
+                <p className="text-xl sm:text-2xl font-bold text-amber-300">৳ {result.estimatedDailyCostBdt}</p>
               </div>
             </div>
           </div>
