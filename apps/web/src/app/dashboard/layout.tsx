@@ -12,6 +12,7 @@ import {
   Store,
   Users,
   Stethoscope,
+  ShieldCheck,
   Sprout,
   Home,
   LogIn,
@@ -31,6 +32,7 @@ const NAV_ITEMS = [
   { href: '/dashboard/rakhal', label: 'আমার রাখাল', icon: Users },
   { href: '/dashboard/equipment', label: 'খামারি ইকুইপমেন্টস', icon: Wrench },
   { href: '/dashboard/ledger', label: 'আয়-ব্যয়ের খাতা', icon: Wallet },
+  { href: '/dashboard/admin', label: 'অ্যাডমিন ও রিপোর্ট', icon: ShieldCheck },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {

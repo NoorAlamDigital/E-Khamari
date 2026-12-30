@@ -6,9 +6,9 @@
 
 1. **Animal Feed & Group Buying (পশুখাদ্য ও যৌথ ক্রয়)** — Browse cattle feed listings, verified suppliers, and join collective group-buying campaigns for wholesale discounts.
 2. **Smart Ration Calculator (রেশন ক্যালকুলেটর)** — Calculate daily dry matter, green fodder, dry straw, concentrate, water, mineral mixture, and estimated daily cost (BDT) based on weight, breed, age, milk yield, and pregnancy status.
-3. **Tele-Vet Services (টেলি-ভেট সেবা)** — Vet profiles, appointments, audio/video consultation, and treatment history. *(Planned)*
-4. **Digital Cattle Marketplace (ডিজিটাল গরুর হাট)** — Cattle digital QR IDs, health records, and direct buyer-seller communication. *(Planned)*
-5. **Amar Rakhal (আমার রাখাল)** — Worker/rakhal profiles, skills, job listings, and application matching. *(Planned)*
+3. **Tele-Vet Services (টেলি-ভেট সেবা)** — Vet profiles, audio/video call appointment booking, and consultation history.
+4. **Digital Cattle Marketplace (ডিজিটাল গরুর হাট)** — Cattle digital QR IDs, vaccination badges, search/filter, and listing creation.
+5. **Amar Rakhal (আমার রাখাল)** — Worker/rakhal profiles, skills, job listings, and application matching.
 6. **Farm Equipment Marketplace (খামারি ইকুইপমেন্টস)** — Search/filter farm machinery, warranty info, seller profiles, and order requests.
 
 ### Core Farm Features
@@ -16,7 +16,7 @@
 - Health & Vaccination Records
 - Income & Expense Ledger (আয়-ব্যয়ের খাতা)
 - Firebase Authentication & Firestore Offline Persistence
-- Central Admin Dashboard & Notifications *(Planned)*
+- Central Admin Dashboard, Basic Reports (CSV Export) & Notification Center
 
 ## Tech Stack
 
