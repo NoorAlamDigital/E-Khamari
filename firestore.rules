@@ -1,0 +1,442 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — e-KHAMARI (স্মার্ট খামারি)
+// ===============================================================
+//
+// Collection: users
+// Document ID: {uid} (matches Firebase Auth request.auth.uid)
+// Fields:
+//   - uid: string (required, immutable, matches auth.uid, 1-128 chars)
+//   - name: string (required, 1-100 chars)
+//   - phone: string (required, 6-25 chars)
+//   - email: string (optional, valid email, <= 254 chars)
+//   - role: string (required, immutable by non-admin; create allowed in
+//           ['farmer', 'vet', 'supplier', 'rakhal', 'buyer'] only — cannot self-assign 'admin')
+//   - district: string (optional, 0-100 chars)
+//   - upazila: string (optional, 0-100 chars)
+//   - avatarUrl: string (optional, valid http/https URL, <= 1000 chars)
+//   - createdAt: string (required, immutable, ISO 8601 or YYYY-MM-DD)
+//   - updatedAt: string (required, ISO 8601 or YYYY-MM-DD)
+//
+// Collection: farms
+// Document ID: {farmId}
+// Fields:
+//   - id: string (optional, 1-128 chars)
+//   - ownerId: string (required, immutable, matches auth.uid, 1-128 chars)
+//   - name: string (required, 1-120 chars)
+//   - location: string (required, 1-200 chars)
+//   - totalCattle: int (required, >= 0, <= 100000)
+//   - createdAt: string (required, immutable, ISO 8601 or YYYY-MM-DD)
+//
+// Collection: cattle
+// Document ID: {cattleId}
+// Fields:
+//   - id: string (optional, 1-128 chars)
+//   - farmId: string (required, 1-128 chars)
+//   - ownerId: string (required, immutable, matches auth.uid, 1-128 chars)
+//   - qrCodeId: string (required, 1-100 chars)
+//   - tagNumber: string (required, 1-60 chars)
+//   - name: string (optional, 0-100 chars)
+//   - breed: string (required, enum: local|crossbred|friesian|sahiwal|brahma|other)
+//   - gender: string (required, enum: male|female)
+//   - purpose: string (required, enum: dairy|beef|breeding)
+//   - ageMonths: number (required, 0-480)
+//   - weightKg: number (required, > 0, <= 2000)
+//   - dailyMilkLiters: number (optional, 0-150)
+//   - isPregnant: bool (optional)
+//   - healthStatus: string (required, enum: healthy|sick|under_treatment)
+//   - photoUrls: list (required, max 10 items)
+//   - createdAt: string (required, immutable, ISO 8601 or YYYY-MM-DD)
+//   - updatedAt: string (required, ISO 8601 or YYYY-MM-DD)
+//
+// Collection: healthRecords
+// Document ID: {recordId}
+// Fields:
+//   - id: string (optional, 1-128 chars)
+//   - cattleId: string (required, 1-128 chars)
+//   - farmId: string (required, 1-128 chars)
+//   - ownerId: string (required, immutable, matches auth.uid, 1-128 chars)
+//   - type: string (required, enum: vaccine|deworming|treatment|checkup)
+//   - title: string (required, 1-200 chars)
+//   - notes: string (optional, 0-2000 chars)
+//   - date: string (required, ISO 8601 or YYYY-MM-DD)
+//   - nextDueDate: string (optional, ISO 8601 or YYYY-MM-DD)
+//   - vetName: string (optional, 0-120 chars)
+//   - costBdt: number (optional, 0-10000000)
+//
+// Collection: rationLogs
+// Document ID: {logId}
+// Fields:
+//   - id: string (optional, 1-128 chars)
+//   - ownerId: string (required, immutable, matches auth.uid, 1-128 chars)
+//   - farmId: string (optional, 1-128 chars)
+//   - cattleId: string (optional, 1-128 chars)
+//   - input: map (optional, RationInput fields)
+//   - result: map (optional, RationResult fields)
+//   - weightKg: number (optional, > 0, <= 2000)
+//   - ageMonths: number (optional, 0-480)
+//   - breed: string (optional, CattleBreed enum)
+//   - purpose: string (optional, CattlePurpose enum)
+//   - dailyMilkLiters: number (optional, 0-150)
+//   - isPregnant: bool (optional)
+//   - dryMatterKg: number (optional, >= 0, <= 100)
+//   - greenFodderKg: number (optional, >= 0, <= 250)
+//   - dryStrawKg: number (optional, >= 0, <= 100)
+//   - concentrateKg: number (optional, >= 0, <= 100)
+//   - waterLiters: number (optional, >= 0, <= 500)
+//   - mineralGrams: number (optional, >= 0, <= 2000)
+//   - estimatedDailyCostBdt: number (optional, >= 0, <= 100000)
+//   - notes: list (optional, max 20 items)
+//   - createdAt: string (required, immutable, ISO 8601 or YYYY-MM-DD)
+//
+// Collection: ledger
+// Document ID: {entryId}
+// Fields:
+//   - id: string (optional, 1-128 chars)
+//   - farmId: string (required, 1-128 chars)
+//   - ownerId: string (required, immutable, matches auth.uid, 1-128 chars)
+//   - type: string (required, enum: income|expense)
+//   - category: string (required, enum: feed|medicine|milk_sale|cattle_sale|labor|equipment|other)
+//   - amountBdt: number (required, > 0, <= 100000000)
+//   - description: string (required, 1-500 chars)
+//   - date: string (required, ISO 8601 or YYYY-MM-DD)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isOwnerByField() {
+      return isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    function isCreatingOwnDoc() {
+      return isAuthenticated() && request.resource.data.ownerId == request.auth.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalStringField(data, field, minLen, maxLen) {
+      return !(field in data) || isValidString(data[field], minLen, maxLen);
+    }
+
+    function isValidOptionalNumberField(data, field, minVal, maxVal) {
+      return !(field in data) ||
+             (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+             url.size() <= 1000 &&
+             (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() <= 254 &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validates ISO 8601 datetime strings (e.g. 2026-12-30T21:31:59.000Z)
+    // or date-only strings (e.g. 2026-12-30).
+    // Note: validates format only, not calendar logic.
+    function isValidDateOrIsoString(val) {
+      return val is string &&
+             val.size() >= 10 &&
+             val.size() <= 40 &&
+             (
+               val.matches("^\\d{4}-\\d{2}-\\d{2}$") ||
+               val.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$")
+             );
+    }
+
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    function isValidCattleBreed(breed) {
+      return breed in ['local', 'crossbred', 'friesian', 'sahiwal', 'brahma', 'other'];
+    }
+
+    function isValidCattleGender(gender) {
+      return gender in ['male', 'female'];
+    }
+
+    function isValidCattlePurpose(purpose) {
+      return purpose in ['dairy', 'beef', 'breeding'];
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidUser(data, uid) {
+      return hasOnlyAllowedFields([
+               'uid', 'name', 'phone', 'email', 'role',
+               'district', 'upazila', 'avatarUrl', 'createdAt', 'updatedAt'
+             ]) &&
+             hasRequiredFields(['uid', 'name', 'phone', 'role', 'createdAt', 'updatedAt']) &&
+             isValidString(data.uid, 1, 128) &&
+             data.uid == uid &&
+             isValidString(data.name, 1, 100) &&
+             isValidString(data.phone, 6, 25) &&
+             (!('email' in data) || isValidEmail(data.email)) &&
+             data.role in ['farmer', 'vet', 'supplier', 'rakhal', 'buyer', 'admin'] &&
+             isValidOptionalStringField(data, 'district', 0, 100) &&
+             isValidOptionalStringField(data, 'upazila', 0, 100) &&
+             (!('avatarUrl' in data) || isValidUrl(data.avatarUrl)) &&
+             isValidDateOrIsoString(data.createdAt) &&
+             isValidDateOrIsoString(data.updatedAt);
+    }
+
+    function isValidFarm(data) {
+      return hasOnlyAllowedFields([
+               'id', 'ownerId', 'name', 'location', 'totalCattle', 'createdAt'
+             ]) &&
+             hasRequiredFields(['ownerId', 'name', 'location', 'totalCattle', 'createdAt']) &&
+             isValidOptionalStringField(data, 'id', 1, 128) &&
+             isValidString(data.ownerId, 1, 128) &&
+             isValidString(data.name, 1, 120) &&
+             isValidString(data.location, 1, 200) &&
+             data.totalCattle is int &&
+             data.totalCattle >= 0 &&
+             data.totalCattle <= 100000 &&
+             isValidDateOrIsoString(data.createdAt);
+    }
+
+    function isValidCattle(data) {
+      return hasOnlyAllowedFields([
+               'id', 'farmId', 'ownerId', 'qrCodeId', 'tagNumber', 'name',
+               'breed', 'gender', 'purpose', 'ageMonths', 'weightKg',
+               'dailyMilkLiters', 'isPregnant', 'healthStatus', 'photoUrls',
+               'createdAt', 'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'farmId', 'ownerId', 'qrCodeId', 'tagNumber',
+               'breed', 'gender', 'purpose', 'ageMonths', 'weightKg',
+               'healthStatus', 'photoUrls', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidOptionalStringField(data, 'id', 1, 128) &&
+             isValidString(data.farmId, 1, 128) &&
+             isValidString(data.ownerId, 1, 128) &&
+             isValidString(data.qrCodeId, 1, 100) &&
+             isValidString(data.tagNumber, 1, 60) &&
+             isValidOptionalStringField(data, 'name', 0, 100) &&
+             isValidCattleBreed(data.breed) &&
+             isValidCattleGender(data.gender) &&
+             isValidCattlePurpose(data.purpose) &&
+             data.ageMonths is number && data.ageMonths >= 0 && data.ageMonths <= 480 &&
+             data.weightKg is number && data.weightKg > 0 && data.weightKg <= 2000 &&
+             isValidOptionalNumberField(data, 'dailyMilkLiters', 0, 150) &&
+             (!('isPregnant' in data) || data.isPregnant is bool) &&
+             data.healthStatus in ['healthy', 'sick', 'under_treatment'] &&
+             isValidList(data.photoUrls, 10) &&
+             (data.photoUrls.size() == 0 || isValidUrl(data.photoUrls[0])) &&
+             isValidDateOrIsoString(data.createdAt) &&
+             isValidDateOrIsoString(data.updatedAt);
+    }
+
+    function isValidHealthRecord(data) {
+      return hasOnlyAllowedFields([
+               'id', 'cattleId', 'farmId', 'ownerId', 'type',
+               'title', 'notes', 'date', 'nextDueDate', 'vetName', 'costBdt'
+             ]) &&
+             hasRequiredFields(['cattleId', 'farmId', 'ownerId', 'type', 'title', 'date']) &&
+             isValidOptionalStringField(data, 'id', 1, 128) &&
+             isValidString(data.cattleId, 1, 128) &&
+             isValidString(data.farmId, 1, 128) &&
+             isValidString(data.ownerId, 1, 128) &&
+             data.type in ['vaccine', 'deworming', 'treatment', 'checkup'] &&
+             isValidString(data.title, 1, 200) &&
+             isValidOptionalStringField(data, 'notes', 0, 2000) &&
+             isValidDateOrIsoString(data.date) &&
+             (!('nextDueDate' in data) || isValidDateOrIsoString(data.nextDueDate)) &&
+             isValidOptionalStringField(data, 'vetName', 0, 120) &&
+             isValidOptionalNumberField(data, 'costBdt', 0, 10000000);
+    }
+
+    function isValidRationInputMap(inputMap) {
+      return inputMap is map &&
+             inputMap.keys().hasOnly([
+               'weightKg', 'ageMonths', 'breed', 'purpose', 'dailyMilkLiters', 'isPregnant'
+             ]) &&
+             isValidOptionalNumberField(inputMap, 'weightKg', 0.1, 2000) &&
+             isValidOptionalNumberField(inputMap, 'ageMonths', 0, 480) &&
+             (!('breed' in inputMap) || isValidCattleBreed(inputMap.breed)) &&
+             (!('purpose' in inputMap) || isValidCattlePurpose(inputMap.purpose)) &&
+             isValidOptionalNumberField(inputMap, 'dailyMilkLiters', 0, 150) &&
+             (!('isPregnant' in inputMap) || inputMap.isPregnant is bool);
+    }
+
+    function isValidRationResultMap(resultMap) {
+      return resultMap is map &&
+             resultMap.keys().hasOnly([
+               'dryMatterKg', 'greenFodderKg', 'dryStrawKg', 'concentrateKg',
+               'waterLiters', 'mineralGrams', 'estimatedDailyCostBdt', 'notes'
+             ]) &&
+             isValidOptionalNumberField(resultMap, 'dryMatterKg', 0, 100) &&
+             isValidOptionalNumberField(resultMap, 'greenFodderKg', 0, 250) &&
+             isValidOptionalNumberField(resultMap, 'dryStrawKg', 0, 100) &&
+             isValidOptionalNumberField(resultMap, 'concentrateKg', 0, 100) &&
+             isValidOptionalNumberField(resultMap, 'waterLiters', 0, 500) &&
+             isValidOptionalNumberField(resultMap, 'mineralGrams', 0, 2000) &&
+             isValidOptionalNumberField(resultMap, 'estimatedDailyCostBdt', 0, 100000) &&
+             (!('notes' in resultMap) || isValidList(resultMap.notes, 20));
+    }
+
+    function isValidRationLog(data) {
+      return hasOnlyAllowedFields([
+               'id', 'ownerId', 'farmId', 'cattleId', 'input', 'result',
+               'weightKg', 'ageMonths', 'breed', 'purpose', 'dailyMilkLiters', 'isPregnant',
+               'dryMatterKg', 'greenFodderKg', 'dryStrawKg', 'concentrateKg',
+               'waterLiters', 'mineralGrams', 'estimatedDailyCostBdt', 'notes', 'createdAt'
+             ]) &&
+             hasRequiredFields(['ownerId', 'createdAt']) &&
+             isValidOptionalStringField(data, 'id', 1, 128) &&
+             isValidString(data.ownerId, 1, 128) &&
+             isValidOptionalStringField(data, 'farmId', 1, 128) &&
+             isValidOptionalStringField(data, 'cattleId', 1, 128) &&
+             (!('input' in data) || isValidRationInputMap(data.input)) &&
+             (!('result' in data) || isValidRationResultMap(data.result)) &&
+             isValidOptionalNumberField(data, 'weightKg', 0.1, 2000) &&
+             isValidOptionalNumberField(data, 'ageMonths', 0, 480) &&
+             (!('breed' in data) || isValidCattleBreed(data.breed)) &&
+             (!('purpose' in data) || isValidCattlePurpose(data.purpose)) &&
+             isValidOptionalNumberField(data, 'dailyMilkLiters', 0, 150) &&
+             (!('isPregnant' in data) || data.isPregnant is bool) &&
+             isValidOptionalNumberField(data, 'dryMatterKg', 0, 100) &&
+             isValidOptionalNumberField(data, 'greenFodderKg', 0, 250) &&
+             isValidOptionalNumberField(data, 'dryStrawKg', 0, 100) &&
+             isValidOptionalNumberField(data, 'concentrateKg', 0, 100) &&
+             isValidOptionalNumberField(data, 'waterLiters', 0, 500) &&
+             isValidOptionalNumberField(data, 'mineralGrams', 0, 2000) &&
+             isValidOptionalNumberField(data, 'estimatedDailyCostBdt', 0, 100000) &&
+             (!('notes' in data) || isValidList(data.notes, 20)) &&
+             isValidDateOrIsoString(data.createdAt);
+    }
+
+    function isValidLedgerEntry(data) {
+      return hasOnlyAllowedFields([
+               'id', 'farmId', 'ownerId', 'type', 'category',
+               'amountBdt', 'description', 'date'
+             ]) &&
+             hasRequiredFields([
+               'farmId', 'ownerId', 'type', 'category', 'amountBdt', 'description', 'date'
+             ]) &&
+             isValidOptionalStringField(data, 'id', 1, 128) &&
+             isValidString(data.farmId, 1, 128) &&
+             isValidString(data.ownerId, 1, 128) &&
+             data.type in ['income', 'expense'] &&
+             data.category in ['feed', 'medicine', 'milk_sale', 'cattle_sale', 'labor', 'equipment', 'other'] &&
+             data.amountBdt is number &&
+             data.amountBdt > 0 &&
+             data.amountBdt <= 100000000 &&
+             isValidString(data.description, 1, 500) &&
+             isValidDateOrIsoString(data.date);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Users: strict owner-only access (contains PII: phone, email).
+    // Self-registration cannot assign 'admin'; role & uid are immutable on update.
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) &&
+                    isValidUser(request.resource.data, uid) &&
+                    request.resource.data.role in ['farmer', 'vet', 'supplier', 'rakhal', 'buyer'];
+      allow update: if isOwner(uid) &&
+                    isValidUser(request.resource.data, uid) &&
+                    areImmutableFieldsUnchanged(['uid', 'createdAt', 'role']);
+      allow delete: if isOwner(uid);
+    }
+
+    // Farms: owner-scoped via ownerId.
+    match /farms/{farmId} {
+      allow read: if isOwnerByField();
+      allow create: if isCreatingOwnDoc() &&
+                    isValidFarm(request.resource.data);
+      allow update: if isOwnerByField() &&
+                    areImmutableFieldsUnchanged(['ownerId', 'createdAt']) &&
+                    isValidFarm(request.resource.data);
+      allow delete: if isOwnerByField();
+    }
+
+    // Cattle: owner-scoped via ownerId (supports index: ownerId ASC, createdAt DESC).
+    match /cattle/{cattleId} {
+      allow read: if isOwnerByField();
+      allow create: if isCreatingOwnDoc() &&
+                    isValidCattle(request.resource.data);
+      allow update: if isOwnerByField() &&
+                    areImmutableFieldsUnchanged(['ownerId', 'createdAt']) &&
+                    isValidCattle(request.resource.data);
+      allow delete: if isOwnerByField();
+    }
+
+    // Health Records: owner-scoped via ownerId.
+    match /healthRecords/{recordId} {
+      allow read: if isOwnerByField();
+      allow create: if isCreatingOwnDoc() &&
+                    isValidHealthRecord(request.resource.data);
+      allow update: if isOwnerByField() &&
+                    areImmutableFieldsUnchanged(['ownerId']) &&
+                    isValidHealthRecord(request.resource.data);
+      allow delete: if isOwnerByField();
+    }
+
+    // Ration Logs: owner-scoped via ownerId (supports index: ownerId ASC, createdAt DESC).
+    match /rationLogs/{logId} {
+      allow read: if isOwnerByField();
+      allow create: if isCreatingOwnDoc() &&
+                    isValidRationLog(request.resource.data);
+      allow update: if isOwnerByField() &&
+                    areImmutableFieldsUnchanged(['ownerId', 'createdAt']) &&
+                    isValidRationLog(request.resource.data);
+      allow delete: if isOwnerByField();
+    }
+
+    // Ledger: owner-scoped via ownerId (supports index: ownerId ASC, date DESC).
+    match /ledger/{entryId} {
+      allow read: if isOwnerByField();
+      allow create: if isCreatingOwnDoc() &&
+                    isValidLedgerEntry(request.resource.data);
+      allow update: if isOwnerByField() &&
+                    areImmutableFieldsUnchanged(['ownerId']) &&
+                    isValidLedgerEntry(request.resource.data);
+      allow delete: if isOwnerByField();
+    }
+
+    // Default deny all other collections and paths.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
