@@ -97,34 +97,37 @@ export default function HomePage() {
       <HomeHeader />
 
       {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-900 text-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 lg:py-28">
+      <section className="relative overflow-hidden ek-mesh-hero text-white">
+        <div className="pointer-events-none absolute inset-0 ek-grid-overlay opacity-60" />
+        <div className="pointer-events-none absolute -top-24 -right-24 w-80 h-80 rounded-full bg-cyan-400/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-emerald-400/20 blur-3xl" />
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 lg:py-28">
           <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-700/60 border border-emerald-500/40 text-emerald-100 text-xs font-medium mb-6">
-              <ShieldCheck className="w-4 h-4 shrink-0" />
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-emerald-100 text-xs font-medium mb-6 shadow-sm">
+              <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-300" />
               SFAS Agro Products — ডিজিটাল প্রাণিসম্পদ প্ল্যাটফর্ম
             </div>
-            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight">
               আধুনিক খামার ব্যবস্থাপনায় <br />
-              <span className="text-amber-300">স্মার্ট খামারি (e-KHAMARI)</span>
+              <span className="ek-gradient-text">স্মার্ট খামারি (e-KHAMARI)</span>
             </h1>
-            <p className="mt-5 text-base sm:text-lg text-emerald-100 leading-relaxed">
+            <p className="mt-5 text-base sm:text-lg text-emerald-100/95 leading-relaxed">
               পশুর ডিজিটাল প্রোফাইল ও QR শনাক্তকরণ থেকে শুরু করে দৈনিক রেশন ক্যালকুলেটর,
               টেলি-ভেট চিকিৎসা, যৌথ খাদ্য ক্রয় এবং ডিজিটাল গরুর হাট—সবকিছু এক প্ল্যাটফর্মে।
             </p>
-            <div className="mt-8 flex flex-wrap gap-4">
+            <div className="mt-8 flex flex-wrap gap-3.5">
               <Link
                 href="/dashboard"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-amber-400 text-slate-900 font-bold hover:bg-amber-300 transition-colors shadow-lg"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-emerald-300 text-slate-950 font-bold hover:brightness-105 transition-all shadow-lg shadow-amber-500/20"
               >
                 ড্যাশবোর্ডে প্রবেশ করুন
                 <ArrowRight className="w-5 h-5" />
               </Link>
               <Link
                 href="/dashboard/ration"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white/10 border border-white/25 text-white font-semibold hover:bg-white/20 transition-colors"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white/10 backdrop-blur-md border border-white/25 text-white font-semibold hover:bg-white/20 transition-all"
               >
-                <Calculator className="w-5 h-5" />
+                <Calculator className="w-5 h-5 text-cyan-200" />
                 রেশন ক্যালকুলেটর ব্যবহার করুন
               </Link>
             </div>
@@ -148,8 +151,9 @@ export default function HomePage() {
               <Link
                 key={portal.title}
                 href={portal.href}
-                className="group bg-white rounded-2xl p-6 border border-slate-200 hover:border-emerald-400 hover:shadow-md transition-all flex flex-col justify-between"
+                className="group ek-card-glow relative overflow-hidden bg-white rounded-2xl p-6 border border-slate-200/90 hover:border-emerald-400/80 flex flex-col justify-between"
               >
+                <div className="pointer-events-none absolute -top-10 -right-10 w-24 h-24 rounded-full bg-gradient-to-br from-emerald-400/10 to-cyan-400/10 blur-xl opacity-0 group-hover:opacity-100 transition-opacity" />
                 <div>
                   <div
                     className={`w-12 h-12 rounded-xl border flex items-center justify-center mb-4 ${portal.color}`}
@@ -201,7 +205,8 @@ export default function HomePage() {
 
       {/* App Download CTA Section */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 w-full">
-        <div className="rounded-3xl bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-900 text-white p-7 sm:p-10 lg:p-12 shadow-xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
+        <div className="relative overflow-hidden rounded-3xl ek-mesh-hero text-white p-7 sm:p-10 lg:p-12 shadow-xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 border border-white/10">
+          <div className="pointer-events-none absolute inset-0 ek-grid-overlay opacity-35" />
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 max-w-2xl">
             <img
               src="/pwa-192x192.png"

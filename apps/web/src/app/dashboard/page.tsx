@@ -7,17 +7,19 @@ import { FarmerFeedbackPanel } from '@/components/farmer-feedback';
 
 export default function DashboardPage() {
   const stats = [
-    { label: 'মোট গবাদিপশু', value: '১২টি', sub: '৮টি গাভী, ৪টি ষাঁড়', color: 'text-emerald-700' },
-    { label: 'দৈনিক দুধ উৎপাদন', value: '৮৬ লিটার', sub: 'গতকালের চেয়ে +৪ লিটার', color: 'text-sky-700' },
-    { label: 'আসন্ন টিকা', value: '২টি পশু', sub: 'আগামী ৭ দিনের মধ্যে', color: 'text-amber-700' },
-    { label: 'মাসিক নিট লাভ', value: '৳ ৪২,৫০০', sub: 'আয় ৳১,১২,০০০ | ব্যয় ৳৬৯,৫০০', color: 'text-indigo-700' },
+    { label: 'মোট গবাদিপশু', value: '১২টি', sub: '৮টি গাভী, ৪টি ষাঁড়', color: 'text-emerald-700', bar: 'from-emerald-500 to-teal-400' },
+    { label: 'দৈনিক দুধ উৎপাদন', value: '৮৬ লিটার', sub: 'গতকালের চেয়ে +৪ লিটার', color: 'text-sky-700', bar: 'from-sky-500 to-cyan-400' },
+    { label: 'আসন্ন টিকা', value: '২টি পশু', sub: 'আগামী ৭ দিনের মধ্যে', color: 'text-amber-700', bar: 'from-amber-500 to-orange-400' },
+    { label: 'মাসিক নিট লাভ', value: '৳ ৪২,৫০০', sub: 'আয় ৳১,১২,০০০ | ব্যয় ৳৬৯,৫০০', color: 'text-indigo-700', bar: 'from-indigo-500 to-violet-400' },
   ];
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">খামার ড্যাশবোর্ড (স্মার্ট খামারি)</h1>
-        <p className="text-sm text-slate-600 mt-1">
+      <div className="rounded-2xl ek-mesh-hero text-white p-5 sm:p-6 shadow-md border border-white/10">
+        <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+          খামার ড্যাশবোর্ড <span className="ek-gradient-text">(স্মার্ট খামারি)</span>
+        </h1>
+        <p className="text-xs sm:text-sm text-emerald-100/90 mt-1">
           আপনার খামারের বর্তমান অবস্থা, দৈনিক রেশন ও হিসাব-নিকাশ একনজরে দেখুন
         </p>
       </div>
@@ -25,7 +27,11 @@ export default function DashboardPage() {
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {stats.map((s) => (
-          <div key={s.label} className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
+          <div
+            key={s.label}
+            className="ek-card-glow relative overflow-hidden bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs"
+          >
+            <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${s.bar}`} />
             <p className="text-xs font-medium text-slate-500">{s.label}</p>
             <p className={`text-2xl font-extrabold mt-2 ${s.color}`}>{s.value}</p>
             <p className="text-xs text-slate-500 mt-1">{s.sub}</p>
@@ -51,7 +57,7 @@ export default function DashboardPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           <Link
             href="/dashboard/ration"
-            className="bg-white rounded-2xl p-5 border border-slate-200 hover:border-emerald-400 transition-all group"
+            className="ek-card-glow bg-white rounded-2xl p-5 border border-slate-200 hover:border-emerald-400 group"
           >
             <Calculator className="w-8 h-8 text-amber-600 mb-3" />
             <h3 className="font-bold text-slate-900">Smart Ration Calculator</h3>
@@ -65,7 +71,7 @@ export default function DashboardPage() {
 
           <Link
             href="/dashboard/cattle"
-            className="bg-white rounded-2xl p-5 border border-slate-200 hover:border-emerald-400 transition-all group"
+            className="ek-card-glow bg-white rounded-2xl p-5 border border-slate-200 hover:border-emerald-400 group"
           >
             <QrCode className="w-8 h-8 text-emerald-600 mb-3" />
             <h3 className="font-bold text-slate-900">পশুর ডিজিটাল প্রোফাইল ও QR</h3>
@@ -79,7 +85,7 @@ export default function DashboardPage() {
 
           <Link
             href="/dashboard/ledger"
-            className="bg-white rounded-2xl p-5 border border-slate-200 hover:border-emerald-400 transition-all group"
+            className="ek-card-glow bg-white rounded-2xl p-5 border border-slate-200 hover:border-emerald-400 group"
           >
             <Wallet className="w-8 h-8 text-indigo-600 mb-3" />
             <h3 className="font-bold text-slate-900">আয়-ব্যয়ের খাতা</h3>
