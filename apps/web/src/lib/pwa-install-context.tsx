@@ -13,23 +13,33 @@ import {
   Check,
   Copy,
   Download,
+  ExternalLink,
   Monitor,
   Share,
   Smartphone,
   MoreVertical,
   X,
 } from 'lucide-react';
+import { resolveInstallEnvironment } from './pwa-install-utils';
 
-interface BeforeInstallPromptEvent extends Event {
-  readonly platforms: string[];
+export interface BeforeInstallPromptEvent extends Event {
+  readonly platforms?: string[];
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+}
+
+declare global {
+  interface Window {
+    __ekhamariDeferredPrompt?: BeforeInstallPromptEvent | null;
+    __ekhamariInstalled?: boolean;
+  }
 }
 
 interface PwaInstallContextValue {
   canNativeInstall: boolean;
   isInstalled: boolean;
   justInstalled: boolean;
+  isEmbeddedIframe: boolean;
   triggerInstall: () => Promise<'prompted_accepted' | 'prompted_dismissed' | 'guide_opened' | 'already_installed'>;
   openInstallGuide: () => void;
 }
@@ -43,26 +53,56 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
   const [justInstalled, setJustInstalled] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [isEmbeddedIframe, setIsEmbeddedIframe] = useState(false);
+  const [currentUrl, setCurrentUrl] = useState('');
 
   useEffect(() => {
     const standaloneQuery = window.matchMedia('(display-mode: standalone)');
     const navWithStandalone = window.navigator as Navigator & { standalone?: boolean };
 
+    try {
+      setIsEmbeddedIframe(window.self !== window.top);
+    } catch {
+      setIsEmbeddedIframe(true);
+    }
+    setCurrentUrl(window.location.href);
+
     const checkStandalone = () => {
-      if (standaloneQuery.matches || navWithStandalone.standalone === true) {
+      if (
+        standaloneQuery.matches ||
+        navWithStandalone.standalone === true ||
+        window.__ekhamariInstalled === true
+      ) {
         setIsInstalled(true);
       }
     };
 
     checkStandalone();
 
+    // Pick up any early beforeinstallprompt captured in <head> before hydration
+    if (window.__ekhamariDeferredPrompt) {
+      promptRef.current = window.__ekhamariDeferredPrompt;
+      setCanNativeInstall(true);
+    }
+
     const handleBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
-      promptRef.current = event as BeforeInstallPromptEvent;
+      const promptEvent = event as BeforeInstallPromptEvent;
+      window.__ekhamariDeferredPrompt = promptEvent;
+      promptRef.current = promptEvent;
       setCanNativeInstall(true);
     };
 
+    const handleCapturedCustomEvent = () => {
+      if (window.__ekhamariDeferredPrompt) {
+        promptRef.current = window.__ekhamariDeferredPrompt;
+        setCanNativeInstall(true);
+      }
+    };
+
     const handleAppInstalled = () => {
+      window.__ekhamariDeferredPrompt = null;
+      window.__ekhamariInstalled = true;
       promptRef.current = null;
       setCanNativeInstall(false);
       setIsInstalled(true);
@@ -72,12 +112,16 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.addEventListener('ekhamari:beforeinstallprompt-captured', handleCapturedCustomEvent);
     window.addEventListener('appinstalled', handleAppInstalled);
+    window.addEventListener('ekhamari:appinstalled', handleAppInstalled);
     standaloneQuery.addEventListener('change', checkStandalone);
 
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.removeEventListener('ekhamari:beforeinstallprompt-captured', handleCapturedCustomEvent);
       window.removeEventListener('appinstalled', handleAppInstalled);
+      window.removeEventListener('ekhamari:appinstalled', handleAppInstalled);
       standaloneQuery.removeEventListener('change', checkStandalone);
     };
   }, []);
@@ -98,19 +142,25 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
   const triggerInstall = useCallback(async () => {
     if (isInstalled) return 'already_installed' as const;
 
-    const deferred = promptRef.current;
+    const deferred = promptRef.current ?? window.__ekhamariDeferredPrompt ?? null;
     if (deferred) {
       try {
         await deferred.prompt();
         const choice = await deferred.userChoice;
         promptRef.current = null;
+        window.__ekhamariDeferredPrompt = null;
         setCanNativeInstall(false);
         if (choice.outcome === 'accepted') {
+          window.__ekhamariInstalled = true;
+          setIsInstalled(true);
+          setJustInstalled(true);
+          window.setTimeout(() => setJustInstalled(false), 5000);
           return 'prompted_accepted' as const;
         }
         return 'prompted_dismissed' as const;
       } catch {
         promptRef.current = null;
+        window.__ekhamariDeferredPrompt = null;
         setCanNativeInstall(false);
       }
     }
@@ -139,15 +189,27 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
     }
   };
 
+  const envMode = useMemo(
+    () =>
+      resolveInstallEnvironment({
+        isStandalone: isInstalled,
+        hasDeferredPrompt: canNativeInstall,
+        isEmbeddedIframe,
+        userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+      }),
+    [isInstalled, canNativeInstall, isEmbeddedIframe]
+  );
+
   const value = useMemo<PwaInstallContextValue>(
     () => ({
       canNativeInstall,
       isInstalled,
       justInstalled,
+      isEmbeddedIframe,
       triggerInstall,
       openInstallGuide,
     }),
-    [canNativeInstall, isInstalled, justInstalled, triggerInstall, openInstallGuide]
+    [canNativeInstall, isInstalled, justInstalled, isEmbeddedIframe, triggerInstall, openInstallGuide]
   );
 
   return (
@@ -163,10 +225,10 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
           onClick={() => setShowGuide(false)}
         >
           <div
-            className="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden"
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-3 px-5 py-4 bg-emerald-600 text-white">
+            <div className="flex items-start justify-between gap-3 px-5 py-4 bg-[#059669] text-white">
               <div className="flex items-center gap-3">
                 <img
                   src="/pwa-192x192.png"
@@ -192,9 +254,26 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
               </button>
             </div>
 
-            <div className="p-5 space-y-3 text-sm text-slate-700">
+            <div className="p-5 space-y-3 text-sm text-slate-700 dark:text-slate-200">
+              {envMode.shouldShowStandaloneTabAction && currentUrl && (
+                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2">
+                  <p className="text-xs text-emerald-900 font-medium leading-relaxed">
+                    অ্যাপটি প্রিভিউ ফ্রেমের ভেতরে খোলা আছে। সরাসরি মূল ব্রাউজারে ওয়ান-ক্লিক ইনস্টল চালু করতে নতুন ট্যাবে খুলুন:
+                  </p>
+                  <a
+                    href={currentUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#059669] text-white text-xs sm:text-sm font-bold hover:bg-[#047857] transition-colors shadow-sm"
+                  >
+                    <ExternalLink className="w-4 h-4 shrink-0" />
+                    <span>নতুন ট্যাবে খুলে সরাসরি Install করুন</span>
+                  </a>
+                </div>
+              )}
+
               <p className="text-xs text-slate-600 leading-relaxed">
-                আপনার ব্রাউজারে সরাসরি ইনস্টল ডায়ালগ না এলে নিচের যেকোনো ধাপ অনুসরণ করে সহজেই অ্যাপটি ইনস্টল করুন:
+                আপনার ব্রাউজারে সরাসরি ইনস্টল ডায়ালগ না এলে নিচের ধাপ অনুসরণ করে সহজেই অ্যাপটি ইনস্টল করুন:
               </p>
 
               <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
@@ -253,7 +332,7 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
                 <button
                   type="button"
                   onClick={handleCopyLink}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-semibold hover:bg-emerald-700 transition-colors cursor-pointer"
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#059669] text-white text-xs sm:text-sm font-semibold hover:bg-[#047857] transition-colors cursor-pointer"
                 >
                   {copied ? (
                     <>

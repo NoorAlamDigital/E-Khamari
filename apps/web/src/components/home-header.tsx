@@ -51,7 +51,7 @@ export function HomeHeader() {
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
-          <PwaInstallButton />
+          <PwaInstallButton label="Install Apps" />
           <button
             type="button"
             onClick={() => setMenuOpen((prev) => !prev)}
@@ -109,7 +109,7 @@ export function HomeHeader() {
                 ড্যাশবোর্ডে প্রবেশ করুন
                 <ArrowRight className="w-4 h-4" />
               </Link>
-              <PwaInstallButton fullWidth onAction={() => setMenuOpen(false)} />
+              <PwaInstallButton label="Install Apps" fullWidth onAction={() => setMenuOpen(false)} />
             </div>
           </nav>
         </div>

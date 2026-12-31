@@ -1,6 +1,5 @@
-const CACHE_NAME = 'ekhamari-pwa-v1';
+const CACHE_NAME = 'ekhamari-pwa-v2';
 const PRECACHE_URLS = [
-  '/',
   '/manifest.webmanifest',
   '/pwa-192x192.png',
   '/pwa-512x512.png',
@@ -37,20 +36,20 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // Never intercept Next.js chunks, HMR, or API routes so chunk hashes never go stale
   if (url.pathname.startsWith('/_next/') || url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => undefined);
-          return response;
-        })
-        .catch(() => caches.match(request).then((res) => res || caches.match('/')))
+      fetch(request).catch(() =>
+        caches.match(request).then((res) => res || new Response('Offline', { status: 503 }))
+      )
     );
     return;
   }
+
+  // Only cache static manifest/icon assets; pass through everything else fresh
+  if (!PRECACHE_URLS.includes(url.pathname)) return;
 
   event.respondWith(
     caches.match(request).then((cached) => {

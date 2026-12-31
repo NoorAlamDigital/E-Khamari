@@ -31,6 +31,7 @@ import {
 import { LowStockBell } from '@/components/low-stock-bell';
 import { FarmerFeedbackButton } from '@/components/farmer-feedback';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { PwaInstallButton } from '@/components/pwa-install-button';
 
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'ড্যাশবোর্ড', icon: LayoutDashboard },
@@ -58,6 +59,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
 
   const authFooter = (
     <div className="flex flex-col gap-2.5 p-3 m-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs">
+      <PwaInstallButton label="Install Apps" fullWidth className="py-2 text-xs" />
       <ThemeToggle variant="sidebar" />
       <FarmerFeedbackButton variant="sidebar" />
       <div className="flex items-center gap-1.5 font-semibold pt-1.5 border-t border-slate-200/80 dark:border-slate-700">

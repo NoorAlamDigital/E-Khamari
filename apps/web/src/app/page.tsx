@@ -243,7 +243,7 @@ export default function HomePage() {
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto shrink-0">
             <PwaInstallButton
-              label="Install App"
+              label="Install Apps"
               variant="light"
               className="px-6 py-3 text-sm font-bold rounded-xl"
             />

@@ -10,7 +10,7 @@ import {
   selectUrgentIds,
   toggleIdSelection,
   toggleSelectAllVisible,
-} from './vaccine-batch-utils.ts';
+} from './vaccine-batch-utils';
 
 test('toggleIdSelection and toggleSelectAllVisible manage selection cleanly', () => {
   assert.deepEqual(toggleIdSelection([], 'h1'), ['h1']);
