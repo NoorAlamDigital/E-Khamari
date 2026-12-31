@@ -11,10 +11,6 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export const viewport: Viewport = {
-  themeColor: '#059669',
-};
-
 export const metadata: Metadata = {
   title: 'e-KHAMARI (স্মার্ট খামারি) | Smart Livestock & Farm Platform',
   description:
