@@ -111,6 +111,10 @@ service cloud.firestore {
     // Helper Functions
     // ===============================================================
 
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
     function isAuthenticated() {
       return request.auth != null;
     }
@@ -202,11 +206,11 @@ service cloud.firestore {
                'uid', 'name', 'phone', 'email', 'role',
                'district', 'upazila', 'avatarUrl', 'createdAt', 'updatedAt'
              ]) &&
-             hasRequiredFields(['uid', 'name', 'phone', 'role', 'createdAt', 'updatedAt']) &&
+             hasRequiredFields(['uid', 'name', 'role', 'createdAt', 'updatedAt']) &&
              isValidString(data.uid, 1, 128) &&
              data.uid == uid &&
              isValidString(data.name, 1, 100) &&
-             isValidString(data.phone, 6, 25) &&
+             isValidOptionalStringField(data, 'phone', 0, 25) &&
              (!('email' in data) || isValidEmail(data.email)) &&
              data.role in ['farmer', 'vet', 'supplier', 'rakhal', 'buyer', 'admin'] &&
              isValidOptionalStringField(data, 'district', 0, 100) &&
@@ -313,7 +317,7 @@ service cloud.firestore {
 
     function isValidRationLog(data) {
       return hasOnlyAllowedFields([
-               'id', 'ownerId', 'farmId', 'cattleId', 'input', 'result',
+               'id', 'ownerId', 'farmId', 'cattleId', 'cattleTag', 'input', 'result',
                'weightKg', 'ageMonths', 'breed', 'purpose', 'dailyMilkLiters', 'isPregnant',
                'dryMatterKg', 'greenFodderKg', 'dryStrawKg', 'concentrateKg',
                'waterLiters', 'mineralGrams', 'estimatedDailyCostBdt', 'notes', 'createdAt'
@@ -323,6 +327,7 @@ service cloud.firestore {
              isValidString(data.ownerId, 1, 128) &&
              isValidOptionalStringField(data, 'farmId', 1, 128) &&
              isValidOptionalStringField(data, 'cattleId', 1, 128) &&
+             isValidOptionalStringField(data, 'cattleTag', 0, 60) &&
              (!('input' in data) || isValidRationInputMap(data.input)) &&
              (!('result' in data) || isValidRationResultMap(data.result)) &&
              isValidOptionalNumberField(data, 'weightKg', 0.1, 2000) &&
@@ -369,69 +374,87 @@ service cloud.firestore {
     // Users: strict owner-only access (contains PII: phone, email).
     // Self-registration cannot assign 'admin'; role & uid are immutable on update.
     match /users/{uid} {
-      allow read: if isOwner(uid);
-      allow create: if isOwner(uid) &&
+      allow get: if isValidId(uid) && isOwner(uid);
+      allow list: if false;
+      allow create: if isValidId(uid) &&
+                    isOwner(uid) &&
                     isValidUser(request.resource.data, uid) &&
                     request.resource.data.role in ['farmer', 'vet', 'supplier', 'rakhal', 'buyer'];
-      allow update: if isOwner(uid) &&
+      allow update: if isValidId(uid) &&
+                    isOwner(uid) &&
                     isValidUser(request.resource.data, uid) &&
                     areImmutableFieldsUnchanged(['uid', 'createdAt', 'role']);
-      allow delete: if isOwner(uid);
+      allow delete: if isValidId(uid) && isOwner(uid);
     }
 
     // Farms: owner-scoped via ownerId.
     match /farms/{farmId} {
-      allow read: if isOwnerByField();
-      allow create: if isCreatingOwnDoc() &&
+      allow get: if isValidId(farmId) && isOwnerByField();
+      allow list: if isOwnerByField();
+      allow create: if isValidId(farmId) &&
+                    isCreatingOwnDoc() &&
                     isValidFarm(request.resource.data);
-      allow update: if isOwnerByField() &&
+      allow update: if isValidId(farmId) &&
+                    isOwnerByField() &&
                     areImmutableFieldsUnchanged(['ownerId', 'createdAt']) &&
                     isValidFarm(request.resource.data);
-      allow delete: if isOwnerByField();
+      allow delete: if isValidId(farmId) && isOwnerByField();
     }
 
     // Cattle: owner-scoped via ownerId (supports index: ownerId ASC, createdAt DESC).
     match /cattle/{cattleId} {
-      allow read: if isOwnerByField();
-      allow create: if isCreatingOwnDoc() &&
+      allow get: if isValidId(cattleId) && isOwnerByField();
+      allow list: if isOwnerByField();
+      allow create: if isValidId(cattleId) &&
+                    isCreatingOwnDoc() &&
                     isValidCattle(request.resource.data);
-      allow update: if isOwnerByField() &&
+      allow update: if isValidId(cattleId) &&
+                    isOwnerByField() &&
                     areImmutableFieldsUnchanged(['ownerId', 'createdAt']) &&
                     isValidCattle(request.resource.data);
-      allow delete: if isOwnerByField();
+      allow delete: if isValidId(cattleId) && isOwnerByField();
     }
 
     // Health Records: owner-scoped via ownerId.
     match /healthRecords/{recordId} {
-      allow read: if isOwnerByField();
-      allow create: if isCreatingOwnDoc() &&
+      allow get: if isValidId(recordId) && isOwnerByField();
+      allow list: if isOwnerByField();
+      allow create: if isValidId(recordId) &&
+                    isCreatingOwnDoc() &&
                     isValidHealthRecord(request.resource.data);
-      allow update: if isOwnerByField() &&
+      allow update: if isValidId(recordId) &&
+                    isOwnerByField() &&
                     areImmutableFieldsUnchanged(['ownerId']) &&
                     isValidHealthRecord(request.resource.data);
-      allow delete: if isOwnerByField();
+      allow delete: if isValidId(recordId) && isOwnerByField();
     }
 
     // Ration Logs: owner-scoped via ownerId (supports index: ownerId ASC, createdAt DESC).
     match /rationLogs/{logId} {
-      allow read: if isOwnerByField();
-      allow create: if isCreatingOwnDoc() &&
+      allow get: if isValidId(logId) && isOwnerByField();
+      allow list: if isOwnerByField();
+      allow create: if isValidId(logId) &&
+                    isCreatingOwnDoc() &&
                     isValidRationLog(request.resource.data);
-      allow update: if isOwnerByField() &&
+      allow update: if isValidId(logId) &&
+                    isOwnerByField() &&
                     areImmutableFieldsUnchanged(['ownerId', 'createdAt']) &&
                     isValidRationLog(request.resource.data);
-      allow delete: if isOwnerByField();
+      allow delete: if isValidId(logId) && isOwnerByField();
     }
 
     // Ledger: owner-scoped via ownerId (supports index: ownerId ASC, date DESC).
     match /ledger/{entryId} {
-      allow read: if isOwnerByField();
-      allow create: if isCreatingOwnDoc() &&
+      allow get: if isValidId(entryId) && isOwnerByField();
+      allow list: if isOwnerByField();
+      allow create: if isValidId(entryId) &&
+                    isCreatingOwnDoc() &&
                     isValidLedgerEntry(request.resource.data);
-      allow update: if isOwnerByField() &&
+      allow update: if isValidId(entryId) &&
+                    isOwnerByField() &&
                     areImmutableFieldsUnchanged(['ownerId']) &&
                     isValidLedgerEntry(request.resource.data);
-      allow delete: if isOwnerByField();
+      allow delete: if isValidId(entryId) && isOwnerByField();
     }
 
     // Default deny all other collections and paths.

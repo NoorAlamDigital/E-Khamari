@@ -1,21 +1,24 @@
 import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
-import { getAuth, type Auth } from 'firebase/auth';
+import { getAuth, GoogleAuthProvider, type Auth } from 'firebase/auth';
 import {
   getFirestore,
-  initializeFirestore,
-  persistentLocalCache,
-  persistentMultipleTabManager,
+  doc,
+  getDocFromServer,
   type Firestore,
 } from 'firebase/firestore';
+import appletConfig from '../../../../firebase-applet-config.json';
 
 const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || appletConfig.apiKey,
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || appletConfig.authDomain,
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || appletConfig.projectId,
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || appletConfig.storageBucket,
+  messagingSenderId:
+    process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || appletConfig.messagingSenderId,
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || appletConfig.appId,
 };
+
+const firestoreDatabaseId = appletConfig.firestoreDatabaseId;
 
 export const isFirebaseConfigured = Boolean(
   firebaseConfig.apiKey &&
@@ -27,6 +30,9 @@ export const isFirebaseConfigured = Boolean(
 let appInstance: FirebaseApp | null = null;
 let authInstance: Auth | null = null;
 let dbInstance: Firestore | null = null;
+let connectionTested = false;
+
+export const googleProvider = new GoogleAuthProvider();
 
 function ensureFirebaseApp(): FirebaseApp | null {
   if (!isFirebaseConfigured) return null;
@@ -48,19 +54,26 @@ export function getFirebaseDb(): Firestore | null {
   const app = ensureFirebaseApp();
   if (!app) return null;
   if (!dbInstance) {
-    if (typeof window !== 'undefined') {
-      try {
-        dbInstance = initializeFirestore(app, {
-          localCache: persistentLocalCache({
-            tabManager: persistentMultipleTabManager(),
-          }),
-        });
-      } catch {
-        dbInstance = getFirestore(app);
-      }
-    } else {
-      dbInstance = getFirestore(app);
-    }
+    dbInstance = firestoreDatabaseId
+      ? getFirestore(app, firestoreDatabaseId)
+      : getFirestore(app);
   }
   return dbInstance;
+}
+
+async function testConnection() {
+  const db = getFirebaseDb();
+  if (!db) return;
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error('Please check your Firebase configuration.');
+    }
+  }
+}
+
+if (typeof window !== 'undefined' && isFirebaseConfigured && !connectionTested) {
+  connectionTested = true;
+  void testConnection();
 }

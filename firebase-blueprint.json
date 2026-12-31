@@ -1,0 +1,359 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered e-KHAMARI user profile with role and optional contact details.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the user.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional contact phone number.",
+          "minLength": 0,
+          "maxLength": 25
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Optional user email address.",
+          "maxLength": 254
+        },
+        "role": {
+          "type": "string",
+          "description": "Platform role for the user.",
+          "enum": ["farmer", "vet", "supplier", "rakhal", "buyer", "admin"]
+        },
+        "district": {
+          "type": "string",
+          "description": "Optional district name.",
+          "maxLength": 100
+        },
+        "upazila": {
+          "type": "string",
+          "description": "Optional upazila name.",
+          "maxLength": 100
+        },
+        "avatarUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "Optional profile avatar URL.",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp or YYYY-MM-DD date."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp or YYYY-MM-DD date."
+        }
+      },
+      "required": ["uid", "name", "role", "createdAt", "updatedAt"]
+    },
+    "FarmProfile": {
+      "title": "FarmProfile",
+      "description": "Livestock farm profile owned by a farmer.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "totalCattle": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "location", "totalCattle", "createdAt"]
+    },
+    "CattleProfile": {
+      "title": "CattleProfile",
+      "description": "Digital profile and QR identity for an individual head of cattle.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "farmId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "qrCodeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "tagNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "breed": {
+          "type": "string",
+          "enum": ["local", "crossbred", "friesian", "sahiwal", "brahma", "other"]
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["male", "female"]
+        },
+        "purpose": {
+          "type": "string",
+          "enum": ["dairy", "beef", "breeding"]
+        },
+        "ageMonths": {
+          "type": "number"
+        },
+        "weightKg": {
+          "type": "number"
+        },
+        "dailyMilkLiters": {
+          "type": "number"
+        },
+        "isPregnant": {
+          "type": "boolean"
+        },
+        "healthStatus": {
+          "type": "string",
+          "enum": ["healthy", "sick", "under_treatment"]
+        },
+        "photoUrls": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "farmId",
+        "ownerId",
+        "qrCodeId",
+        "tagNumber",
+        "breed",
+        "gender",
+        "purpose",
+        "ageMonths",
+        "weightKg",
+        "healthStatus",
+        "photoUrls",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HealthRecord": {
+      "title": "HealthRecord",
+      "description": "Vaccination, deworming, treatment, and checkup schedule record for cattle.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "cattleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "farmId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "type": {
+          "type": "string",
+          "enum": ["vaccine", "deworming", "treatment", "checkup"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "date": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "nextDueDate": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "vetName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "costBdt": {
+          "type": "number"
+        }
+      },
+      "required": ["cattleId", "farmId", "ownerId", "type", "title", "date"]
+    },
+    "RationLog": {
+      "title": "RationLog",
+      "description": "Saved daily cattle ration calculation log.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "farmId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "cattleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "cattleTag": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "input": {
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "createdAt"]
+    },
+    "LedgerEntry": {
+      "title": "LedgerEntry",
+      "description": "Farm income or expense transaction entry.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "farmId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "type": {
+          "type": "string",
+          "enum": ["income", "expense"]
+        },
+        "category": {
+          "type": "string",
+          "enum": ["feed", "medicine", "milk_sale", "cattle_sale", "labor", "equipment", "other"]
+        },
+        "amountBdt": {
+          "type": "number"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "date": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["farmId", "ownerId", "type", "category", "amountBdt", "description", "date"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles keyed by Firebase Auth UID."
+    },
+    "/farms/{farmId}": {
+      "schema": { "$ref": "#/entities/FarmProfile" },
+      "description": "Owner-scoped farm profiles."
+    },
+    "/cattle/{cattleId}": {
+      "schema": { "$ref": "#/entities/CattleProfile" },
+      "description": "Owner-scoped cattle digital profiles and QR identities."
+    },
+    "/healthRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/HealthRecord" },
+      "description": "Owner-scoped vaccination and health schedule records."
+    },
+    "/rationLogs/{logId}": {
+      "schema": { "$ref": "#/entities/RationLog" },
+      "description": "Owner-scoped saved smart ration calculation logs."
+    },
+    "/ledger/{entryId}": {
+      "schema": { "$ref": "#/entities/LedgerEntry" },
+      "description": "Owner-scoped income and expense ledger entries."
+    }
+  }
+}
