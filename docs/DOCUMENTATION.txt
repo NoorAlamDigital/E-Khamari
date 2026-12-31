@@ -1,0 +1,216 @@
+====================================================================
+e-KHAMARI (স্মার্ট খামারি) — Web & App Documentation
+====================================================================
+
+Client / Owner : SFAS Agro Products
+Platform       : Smart Livestock & Farm Management Ecosystem
+                 (Website, Web App/PWA, API, Planned Android & iOS)
+Repository     : https://github.com/NoorAlamDigital/E-Khamari
+
+--------------------------------------------------------------------
+1. OVERVIEW & THE 6 CORE PORTALS
+--------------------------------------------------------------------
+
+1. Animal Feed & Group Buying (পশুখাদ্য ও যৌথ ক্রয়)
+   Route: /dashboard/feeds
+   - Feed catalog, verified suppliers, group-buying calculator,
+     booking persistence, and low-stock inventory restock alerts.
+
+2. Smart Ration Calculator (রেশন ক্যালকুলেটর)
+   Route: /dashboard/ration
+   - Calculates daily Dry Matter (DM), green fodder, dry straw,
+     concentrate, water, mineral mixture, and estimated daily cost
+     (BDT) based on weight, breed, age, milk yield, and pregnancy.
+
+3. Tele-Vet Services (টেলি-ভেট সেবা)
+   Route: /dashboard/tele-vet
+   - Vet profiles, video/audio consultation appointment booking,
+     and consultation booking history.
+
+4. Digital Cattle Marketplace (ডিজিটাল গরুর হাট)
+   Route: /dashboard/marketplace
+   - Cattle listings with QR IDs, vaccination badges, search/filter,
+     seller contact, and new ad posting.
+
+5. Amar Rakhal (আমার রাখাল)
+   Route: /dashboard/rakhal
+   - Worker/rakhal profiles, skills, salary expectations, job
+     postings, and job application tracking.
+
+6. Farm Equipment Marketplace (খামারি ইকুইপমেন্টস)
+   Route: /dashboard/equipment
+   - Equipment catalog, warranty info, search/filter, inventory
+     alerts, and order requests.
+
+CORE FARM MANAGEMENT FEATURES
+- Farm Dashboard (/dashboard)
+  Summary KPIs, low-stock alert banner, daily farm task checklist,
+  milk production trend chart, and farmer feedback panel.
+- Digital Cattle Profiles & QR (/dashboard/cattle)
+  Cattle records, printable QR ID card modal, photo gallery,
+  health/vaccination records, vaccination calendar, and SMS logs.
+- Income & Expense Ledger (/dashboard/ledger)
+  Track farm income/expenses, categories, and net balance.
+- Central Admin Dashboard (/dashboard/admin)
+  Platform KPIs, 6-portal report chart with CSV export,
+  notification center, and approval queue.
+- Authentication (/login)
+  Firebase Email/Password + Google Sign-In
+  (roles: farmer, vet, supplier, rakhal, buyer).
+
+--------------------------------------------------------------------
+2. MONOREPO STRUCTURE
+--------------------------------------------------------------------
+
+E-Khamari/
+  apps/
+    api/        Node.js + Express backend API (port 4000)
+    web/        Next.js 15 App Router website, web app & PWA (3000)
+    mobile/     (Planned) React Native (Expo + TypeScript) app
+  packages/
+    shared/     Shared TypeScript types & Smart Ration Calculator
+  docs/
+    ARCHITECTURE.md
+    DOCUMENTATION.md
+    DOCUMENTATION.txt
+  firebase.json
+  firebase-applet-config.json
+  firestore.rules
+  firestore.indexes.json
+
+--------------------------------------------------------------------
+3. TECH STACK
+--------------------------------------------------------------------
+
+- Web Frontend  : Next.js 15 (App Router), React 19, TypeScript,
+                  Tailwind CSS v4 (with Dark Mode)
+- Charts/Export : recharts, qrcode.react, html-to-image, jspdf,
+                  lucide-react
+- Backend API   : Node.js, Express, TypeScript, cors, dotenv
+- Cloud / DB    : Firebase Auth (Email/Password & Google Sign-In),
+                  Cloud Firestore
+- Shared Core   : @ekhamari/shared
+- Mobile (Plan) : React Native (Expo + TypeScript) + EAS Build
+
+--------------------------------------------------------------------
+4. API ENDPOINTS (apps/api)
+--------------------------------------------------------------------
+
+Base URL (local): http://localhost:4000
+
+- GET  /api/health
+  Returns { status, service, timestamp }.
+
+- POST /api/ration/calculate
+  Body: { weightKg, breed, purpose, ageMonths?, dailyMilkLiters?,
+          isPregnant? }
+  Returns daily ration breakdown & estimated BDT cost.
+
+--------------------------------------------------------------------
+5. FIREBASE & FIRESTORE COLLECTIONS (18 TOTAL)
+--------------------------------------------------------------------
+
+When signed in, data saves directly to Cloud Firestore.
+When signed out or offline, the app falls back to browser
+localStorage automatically.
+
+- users/{uid}                         Owner-only
+- farms/{farmId}                      Owner-only
+- cattle/{cattleId}                   Owner-only
+- healthRecords/{recordId}            Owner-only
+- rationLogs/{logId}                  Owner-only
+- ledger/{entryId}                    Owner-only
+- smsLogs/{logId}                     Owner-only
+- milkLogs/{logId}                    Owner-only
+- inventoryItems/{itemId}             Owner-only
+- farmTasks/{taskId}                  Owner-only
+- userFeedbacks/{feedbackId}          Owner-only
+- groupBuyBookings/{bookingId}        Owner-only
+- equipmentOrders/{orderId}           Owner-only
+- cattleListings/{listingId}          Auth read / Owner write
+- jobApplications/{appId}             Owner-only
+- vetAppointments/{appointmentId}     Owner-only
+- adminApprovals/{approvalId}         Owner / Admin
+- adminNotifications/{notificationId} Owner-only
+
+--------------------------------------------------------------------
+6. PWA & SEO
+--------------------------------------------------------------------
+
+PWA:
+- Manifest       : /manifest.webmanifest
+- Service Worker : /sw.js
+- Icons          : pwa-192x192.png, pwa-512x512.png,
+                   pwa-maskable-512x512.png, apple-touch-icon.png
+- Install Button : "Install Apps" button in header & landing CTA
+- Note           : 1-click install requires HTTPS in production.
+
+SEO:
+- Metadata       : metadataBase, title.template, keywords, canonical,
+                   OpenGraph, Twitter Card, robots
+- Sitemap        : /sitemap.xml
+- Robots         : /robots.txt (disallows /dashboard/admin)
+- Schema         : JSON-LD WebApplication on landing page
+- UX Boundaries  : Bengali 404, loading skeleton, error boundary
+
+--------------------------------------------------------------------
+7. SECURITY HARDENING
+--------------------------------------------------------------------
+
+Next.js (apps/web/next.config.ts):
+- productionBrowserSourceMaps: false (hides source in DevTools)
+- poweredByHeader: false
+- X-Frame-Options: DENY
+- X-Content-Type-Options: nosniff
+- Strict-Transport-Security (HSTS)
+- Referrer-Policy: strict-origin-when-cross-origin
+- Permissions-Policy: camera=(self), microphone=(self), geolocation=()
+- Cross-Origin-Opener-Policy: same-origin-allow-popups
+
+Express API (apps/api/src/index.ts):
+- x-powered-by disabled
+- Strict CORS allowlist (ALLOWED_ORIGINS)
+- JSON body limit: 100kb
+- Rate limiter: 100 requests / minute / IP
+- Strict input validation on /api/ration/calculate
+- Safe global error handler (no stack traces leaked)
+
+Firestore (firestore.rules):
+- Default-deny fallback
+- Owner-scoped access & immutable ownerId/createdAt
+- Strict field whitelists and type/range/enum checks
+
+Secrets:
+- .env and .env.local are ignored by .gitignore.
+- Firebase Web keys are intentionally public client identifiers;
+  real database security comes from deployed firestore.rules.
+
+--------------------------------------------------------------------
+8. MOBILE APP ROADMAP (apps/mobile - PLANNED)
+--------------------------------------------------------------------
+
+1. Initialize React Native (Expo + TypeScript) in apps/mobile.
+2. Reuse @ekhamari/shared (types.ts & calculateDailyRation).
+3. Connect to the same Firebase project (Auth + Firestore offline).
+4. Use Expo EAS Build for Android (.apk/.aab) and iOS (.ipa).
+5. Publishing requires Google Play Console ($25 one-time) and
+   Apple Developer Account ($99/year).
+
+--------------------------------------------------------------------
+9. COMMANDS & DEPLOYMENT
+--------------------------------------------------------------------
+
+Install      : npm install
+Run Web      : npm run dev:web        (http://localhost:3000)
+Run API      : npm run dev:api        (http://localhost:4000)
+Build API    : npm run build --workspace=apps/api
+Typecheck    : npm run typecheck --workspace=apps/web
+Build Web    : npm run build --workspace=apps/web
+Pull Updates : git pull --rebase origin main
+
+Deployment:
+- Recommended for Web: Vercel (Root Directory: apps/web)
+- Firestore Rules    : firebase deploy --only firestore:rules
+- Google Sign-In     : Add live domain + localhost to Firebase
+                       Console > Authentication > Authorized domains
+====================================================================
