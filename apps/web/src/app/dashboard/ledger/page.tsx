@@ -25,6 +25,7 @@ import {
 } from 'recharts';
 import { useAuth } from '@/lib/auth-context';
 import { createLedgerEntry, listLedger, removeLedgerEntry } from '@/lib/firestore-service';
+import { useTheme } from '@/lib/theme-context';
 
 const INITIAL_ENTRIES: LedgerEntry[] = [
   {
@@ -158,6 +159,8 @@ function LedgerChartTooltip({ active, payload, label }: CustomTooltipProps) {
 
 export default function LedgerPage() {
   const { user } = useAuth();
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
   const ownerId = user?.uid ?? null;
   const [entries, setEntries] = useState<LedgerEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -384,15 +387,19 @@ export default function LedgerPage() {
             {mounted && chartView === 'bar' && (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={monthlyData} margin={{ top: 10, right: 16, left: 4, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke={isDark ? '#334155' : '#e2e8f0'}
+                    vertical={false}
+                  />
                   <XAxis
                     dataKey="month"
-                    tick={{ fill: '#475569', fontSize: 12 }}
-                    axisLine={{ stroke: '#cbd5e1' }}
+                    tick={{ fill: isDark ? '#94a3b8' : '#475569', fontSize: 12 }}
+                    axisLine={{ stroke: isDark ? '#475569' : '#cbd5e1' }}
                     tickLine={false}
                   />
                   <YAxis
-                    tick={{ fill: '#475569', fontSize: 12 }}
+                    tick={{ fill: isDark ? '#94a3b8' : '#475569', fontSize: 12 }}
                     axisLine={false}
                     tickLine={false}
                     tickFormatter={(v: number) => `৳${v >= 1000 ? `${Math.round(v / 1000)}k` : v}`}

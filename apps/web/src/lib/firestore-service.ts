@@ -9,6 +9,7 @@ import {
   query,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import type {
   CattleProfile,
@@ -449,6 +450,53 @@ export async function updateHealthRecord(
   }
 }
 
+export async function batchCompleteHealthRecords(
+  ownerId: string | null,
+  updates: Array<{ id: string; date: string; nextDueDate: string }>,
+  currentList: HealthRecord[]
+): Promise<HealthRecord[]> {
+  if (updates.length === 0) return currentList;
+
+  const updateMap = new Map(updates.map((u) => [u.id, u]));
+  const nextList = currentList.map((item) => {
+    const upd = updateMap.get(item.id);
+    if (!upd) return item;
+    return {
+      ...item,
+      date: upd.date,
+      nextDueDate: upd.nextDueDate,
+    };
+  });
+
+  const db = getFirebaseDb();
+  if (!db || !ownerId) {
+    writeLocal(LOCAL_KEYS.healthRecords, nextList);
+    return nextList;
+  }
+
+  const path = 'healthRecords';
+  try {
+    const CHUNK_SIZE = 450;
+    for (let i = 0; i < updates.length; i += CHUNK_SIZE) {
+      const chunk = updates.slice(i, i + CHUNK_SIZE);
+      const batch = writeBatch(db);
+      for (const upd of chunk) {
+        batch.update(
+          doc(db, 'healthRecords', upd.id),
+          stripUndefinedFields({
+            date: upd.date,
+            nextDueDate: upd.nextDueDate,
+          })
+        );
+      }
+      await batch.commit();
+    }
+    return nextList;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function removeHealthRecord(
   ownerId: string | null,
   id: string,
@@ -652,6 +700,57 @@ export async function createMilkLog(
     return { ...payload, id: ref.id };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateMilkLog(
+  ownerId: string | null,
+  id: string,
+  updates: {
+    morningLiters: number;
+    eveningLiters: number;
+    notes?: string;
+  },
+  currentList: MilkProductionLog[]
+): Promise<{ updatedLog: MilkProductionLog | null; nextList: MilkProductionLog[] }> {
+  const morning = Math.max(0, Math.min(100, Number(updates.morningLiters.toFixed(1))));
+  const evening = Math.max(0, Math.min(100, Number(updates.eveningLiters.toFixed(1))));
+  const total = Math.max(0, Math.min(200, Number((morning + evening).toFixed(1))));
+  const cleanNotes = updates.notes ? updates.notes.trim().slice(0, 300) : '';
+
+  const payload: Partial<MilkProductionLog> = {
+    morningLiters: morning,
+    eveningLiters: evening,
+    totalLiters: total,
+    ...(cleanNotes ? { notes: cleanNotes } : {}),
+  };
+
+  let updatedLog: MilkProductionLog | null = null;
+  const nextList = currentList.map((item) => {
+    if (item.id !== id) return item;
+    const merged: MilkProductionLog = {
+      ...item,
+      ...payload,
+    };
+    if (!cleanNotes) {
+      delete merged.notes;
+    }
+    updatedLog = merged;
+    return merged;
+  });
+
+  const db = getFirebaseDb();
+  if (!db || !ownerId) {
+    writeLocal(LOCAL_KEYS.milkLogs, nextList);
+    return { updatedLog, nextList };
+  }
+
+  const path = `milkLogs/${id}`;
+  try {
+    await updateDoc(doc(db, 'milkLogs', id), stripUndefinedFields(payload));
+    return { updatedLog, nextList };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 

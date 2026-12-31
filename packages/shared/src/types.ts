@@ -1,4 +1,5 @@
 export type UserRole = 'farmer' | 'vet' | 'supplier' | 'rakhal' | 'buyer' | 'admin';
+export type ThemePreference = 'light' | 'dark' | 'system';
 
 export interface UserProfile {
   uid: string;
@@ -9,6 +10,7 @@ export interface UserProfile {
   district?: string;
   upazila?: string;
   avatarUrl?: string;
+  themePreference?: ThemePreference;
   createdAt: string;
   updatedAt: string;
 }

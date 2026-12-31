@@ -293,7 +293,7 @@ export function CattleIdCardModal({
             /* Barn Stall Sign / Large High-Contrast ID Card */
             <div
               ref={cardRef}
-              className="w-full max-w-md bg-white rounded-2xl border-2 border-emerald-700 overflow-hidden shadow-lg print:shadow-none print:max-w-lg"
+              className="print-paper w-full max-w-md bg-white rounded-2xl border-2 border-emerald-700 overflow-hidden shadow-lg print:shadow-none print:max-w-lg"
             >
               {/* Top Brand Banner */}
               <div className="bg-emerald-700 text-white px-5 py-3.5 flex items-center justify-between gap-3">
@@ -423,7 +423,7 @@ export function CattleIdCardModal({
             /* Compact CR80 Lanyard / Ear-Tag Companion Badge */
             <div
               ref={cardRef}
-              className="w-full max-w-[380px] aspect-[1.586/1] bg-white rounded-xl border-2 border-emerald-700 overflow-hidden shadow-lg flex flex-col justify-between print:shadow-none"
+              className="print-paper w-full max-w-[380px] aspect-[1.586/1] bg-white rounded-xl border-2 border-emerald-700 overflow-hidden shadow-lg flex flex-col justify-between print:shadow-none"
             >
               <div className="bg-emerald-700 text-white px-3.5 py-2 flex items-center justify-between">
                 <div className="flex items-center gap-1.5 min-w-0">

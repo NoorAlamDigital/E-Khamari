@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { AuthProvider } from '@/lib/auth-context';
+import { ThemeProvider } from '@/lib/theme-context';
 import { PwaInstallProvider } from '@/lib/pwa-install-context';
 import { PwaRegister } from '@/components/pwa-register';
 import { CookieAndInstallPrompts } from '@/components/cookie-install-prompts';
@@ -29,19 +30,26 @@ export const metadata: Metadata = {
   },
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('ekhamari_theme_v1');var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d){document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark';}}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="bn">
-      <body className="antialiased min-h-screen bg-slate-50 text-slate-900">
+    <html lang="bn" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="antialiased min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         <AuthProvider>
-          <PwaInstallProvider>
-            {children}
-            <CookieAndInstallPrompts />
-          </PwaInstallProvider>
+          <ThemeProvider>
+            <PwaInstallProvider>
+              {children}
+              <CookieAndInstallPrompts />
+            </PwaInstallProvider>
+          </ThemeProvider>
         </AuthProvider>
         <PwaRegister />
       </body>

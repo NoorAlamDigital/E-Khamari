@@ -105,7 +105,7 @@ export function CookieAndInstallPrompts() {
           role="dialog"
           aria-modal="false"
           aria-labelledby="cookie-consent-title"
-          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:max-w-md z-[60] rounded-2xl bg-white border border-slate-200 shadow-2xl p-5 space-y-4"
+          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:max-w-md z-40 rounded-2xl bg-white border border-slate-200 shadow-2xl p-5 space-y-4"
         >
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
@@ -154,7 +154,7 @@ export function CookieAndInstallPrompts() {
           role="dialog"
           aria-modal="false"
           aria-labelledby="install-popup-title"
-          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:max-w-md z-[60] rounded-2xl bg-slate-900 text-white border border-slate-700 shadow-2xl p-5 space-y-4"
+          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:max-w-md z-40 rounded-2xl bg-slate-900 text-white border border-slate-700 shadow-2xl p-5 space-y-4"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">

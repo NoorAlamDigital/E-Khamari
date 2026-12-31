@@ -50,6 +50,11 @@
           "description": "Optional profile avatar URL.",
           "maxLength": 1000
         },
+        "themePreference": {
+          "type": "string",
+          "description": "Preferred UI color theme for the dashboard.",
+          "enum": ["light", "dark", "system"]
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

@@ -24,6 +24,7 @@ import {
   removeMilkLog,
   type MilkProductionLog,
 } from '@/lib/firestore-service';
+import { useTheme } from '@/lib/theme-context';
 
 export function buildInitialMilkLogs(todayStr: string): MilkProductionLog[] {
   const [y, m, d] = todayStr.split('-').map(Number);
@@ -155,6 +156,8 @@ export function MilkProductionSection({
   showRecentTable = true,
   id,
 }: MilkProductionSectionProps) {
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
   const [mounted, setMounted] = useState(false);
   const [rangeDays, setRangeDays] = useState<7 | 14 | 30>(14);
   const [showBreakdown, setShowBreakdown] = useState(true);
@@ -460,15 +463,19 @@ export function MilkProductionSection({
           <div className="w-full h-[270px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData} margin={{ top: 10, right: 16, left: -12, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke={isDark ? '#334155' : '#e2e8f0'}
+                  vertical={false}
+                />
                 <XAxis
                   dataKey="label"
-                  tick={{ fill: '#64748b', fontSize: 11 }}
-                  axisLine={{ stroke: '#cbd5e1' }}
+                  tick={{ fill: isDark ? '#94a3b8' : '#64748b', fontSize: 11 }}
+                  axisLine={{ stroke: isDark ? '#475569' : '#cbd5e1' }}
                   tickLine={false}
                 />
                 <YAxis
-                  tick={{ fill: '#64748b', fontSize: 11 }}
+                  tick={{ fill: isDark ? '#94a3b8' : '#64748b', fontSize: 11 }}
                   axisLine={false}
                   tickLine={false}
                   unit="L"

@@ -1,11 +1,263 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --background: #f8fafc;
   --foreground: #0f172a;
 }
 
+html.dark {
+  --background: #020617;
+  --foreground: #f1f5f9;
+  color-scheme: dark;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+/* Preserve crisp white-paper appearance for printable cards & certificates */
+html.dark .print-paper {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+/* Surfaces across all dashboard pages */
+html.dark .bg-white:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]) {
+  background-color: #0f172a;
+}
+
+html.dark .bg-white\/95:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]) {
+  background-color: rgba(15, 23, 42, 0.94);
+}
+
+html.dark .bg-slate-50:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]) {
+  background-color: rgba(30, 41, 59, 0.72);
+}
+
+html.dark .bg-slate-50\/40:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]),
+html.dark .bg-slate-50\/70:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]),
+html.dark .bg-slate-50\/80:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]) {
+  background-color: rgba(30, 41, 59, 0.58);
+}
+
+html.dark .bg-slate-100:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]),
+html.dark .bg-slate-100\/80:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]) {
+  background-color: #1e293b;
+}
+
+html.dark .bg-slate-200:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]),
+html.dark .bg-slate-200\/70:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]),
+html.dark .bg-slate-200\/80:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]) {
+  background-color: #334155;
+}
+
+/* Tinted status surfaces */
+html.dark .bg-emerald-50:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]),
+html.dark .bg-emerald-50\/40:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]),
+html.dark .bg-emerald-50\/60:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]),
+html.dark .bg-emerald-50\/70:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]) {
+  background-color: rgba(6, 78, 59, 0.32);
+}
+html.dark .bg-emerald-100:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]) {
+  background-color: rgba(6, 95, 70, 0.48);
+}
+
+html.dark .bg-teal-50:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]),
+html.dark .bg-teal-50\/60:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]) {
+  background-color: rgba(19, 78, 74, 0.34);
+}
+html.dark .bg-teal-100:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]) {
+  background-color: rgba(17, 94, 89, 0.5);
+}
+
+html.dark .bg-amber-50:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]),
+html.dark .bg-amber-50\/40:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]),
+html.dark .bg-amber-50\/60:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]),
+html.dark .bg-amber-50\/70:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]),
+html.dark .bg-amber-50\/90:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]) {
+  background-color: rgba(120, 53, 15, 0.3);
+}
+html.dark .bg-amber-100:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]) {
+  background-color: rgba(146, 64, 14, 0.48);
+}
+
+html.dark .bg-rose-50:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]),
+html.dark .bg-rose-50\/40:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]),
+html.dark .bg-rose-50\/60:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]),
+html.dark .bg-rose-50\/70:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]),
+html.dark .bg-rose-50\/90:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]) {
+  background-color: rgba(136, 19, 55, 0.32);
+}
+html.dark .bg-rose-100:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]) {
+  background-color: rgba(159, 18, 57, 0.48);
+}
+
+html.dark .bg-sky-50:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]),
+html.dark .bg-sky-50\/60:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]),
+html.dark .bg-sky-50\/70:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]) {
+  background-color: rgba(12, 74, 110, 0.34);
+}
+html.dark .bg-sky-100:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]) {
+  background-color: rgba(7, 89, 133, 0.5);
+}
+
+html.dark .bg-indigo-50:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]),
+html.dark .bg-indigo-50\/60:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]) {
+  background-color: rgba(49, 46, 129, 0.34);
+}
+html.dark .bg-indigo-100:not(.print-paper):not(.print-paper *):not([class*="dark:bg-"]) {
+  background-color: rgba(55, 48, 163, 0.5);
+}
+
+/* Borders & Dividers */
+html.dark .border-slate-100:not(.print-paper):not(.print-paper *):not([class*="dark:border-"]),
+html.dark .border-slate-200:not(.print-paper):not(.print-paper *):not([class*="dark:border-"]),
+html.dark .border-slate-200\/70:not(.print-paper):not(.print-paper *):not([class*="dark:border-"]),
+html.dark .border-slate-200\/80:not(.print-paper):not(.print-paper *):not([class*="dark:border-"]) {
+  border-color: #1e293b;
+}
+
+html.dark .border-slate-300:not(.print-paper):not(.print-paper *):not([class*="dark:border-"]) {
+  border-color: #334155;
+}
+
+html.dark .divide-slate-100:not(.print-paper):not(.print-paper *) > :not(:last-child),
+html.dark .divide-slate-200:not(.print-paper):not(.print-paper *) > :not(:last-child) {
+  border-color: #1e293b;
+}
+
+html.dark .border-emerald-100:not(.print-paper):not(.print-paper *),
+html.dark .border-emerald-200:not(.print-paper):not(.print-paper *) {
+  border-color: rgba(16, 185, 129, 0.38);
+}
+html.dark .border-teal-100:not(.print-paper):not(.print-paper *),
+html.dark .border-teal-200:not(.print-paper):not(.print-paper *) {
+  border-color: rgba(20, 184, 166, 0.38);
+}
+html.dark .border-amber-100:not(.print-paper):not(.print-paper *),
+html.dark .border-amber-200:not(.print-paper):not(.print-paper *) {
+  border-color: rgba(245, 158, 11, 0.38);
+}
+html.dark .border-rose-100:not(.print-paper):not(.print-paper *),
+html.dark .border-rose-200:not(.print-paper):not(.print-paper *) {
+  border-color: rgba(244, 63, 94, 0.4);
+}
+html.dark .border-sky-100:not(.print-paper):not(.print-paper *),
+html.dark .border-sky-200:not(.print-paper):not(.print-paper *) {
+  border-color: rgba(56, 189, 248, 0.38);
+}
+html.dark .border-indigo-100:not(.print-paper):not(.print-paper *),
+html.dark .border-indigo-200:not(.print-paper):not(.print-paper *) {
+  border-color: rgba(129, 140, 248, 0.38);
+}
+
+/* Typography */
+html.dark .text-slate-900:not(.print-paper):not(.print-paper *):not(.bg-amber-300):not(.bg-amber-400):not([class*="dark:text-"]) {
+  color: #f8fafc;
+}
+html.dark .text-slate-800:not(.print-paper):not(.print-paper *):not([class*="dark:text-"]) {
+  color: #e2e8f0;
+}
+html.dark .text-slate-700:not(.print-paper):not(.print-paper *):not([class*="dark:text-"]) {
+  color: #cbd5e1;
+}
+html.dark .text-slate-600:not(.print-paper):not(.print-paper *):not([class*="dark:text-"]),
+html.dark .text-slate-500:not(.print-paper):not(.print-paper *):not([class*="dark:text-"]) {
+  color: #94a3b8;
+}
+
+html.dark .text-emerald-700:not(.print-paper):not(.print-paper *):not([class*="dark:text-"]),
+html.dark .text-emerald-800:not(.print-paper):not(.print-paper *):not([class*="dark:text-"]) {
+  color: #34d399;
+}
+html.dark .text-teal-700:not(.print-paper):not(.print-paper *):not([class*="dark:text-"]),
+html.dark .text-teal-800:not(.print-paper):not(.print-paper *):not([class*="dark:text-"]) {
+  color: #2dd4bf;
+}
+html.dark .text-sky-700:not(.print-paper):not(.print-paper *):not([class*="dark:text-"]),
+html.dark .text-sky-800:not(.print-paper):not(.print-paper *):not([class*="dark:text-"]) {
+  color: #38bdf8;
+}
+html.dark .text-indigo-700:not(.print-paper):not(.print-paper *):not([class*="dark:text-"]),
+html.dark .text-indigo-800:not(.print-paper):not(.print-paper *):not([class*="dark:text-"]) {
+  color: #a5b4fc;
+}
+html.dark .text-amber-700:not(.print-paper):not(.print-paper *):not([class*="dark:text-"]),
+html.dark .text-amber-800:not(.print-paper):not(.print-paper *):not([class*="dark:text-"]),
+html.dark .text-amber-900:not(.print-paper):not(.print-paper *):not([class*="dark:text-"]) {
+  color: #fbbf24;
+}
+html.dark .text-rose-600:not(.print-paper):not(.print-paper *):not([class*="dark:text-"]),
+html.dark .text-rose-700:not(.print-paper):not(.print-paper *):not([class*="dark:text-"]),
+html.dark .text-rose-800:not(.print-paper):not(.print-paper *):not([class*="dark:text-"]) {
+  color: #fda4af;
+}
+
+/* Ensure dark buttons/active pills remain clearly elevated inside dark cards */
+html.dark button.bg-slate-900:not(.print-paper *):not([class*="dark:bg-"]),
+html.dark a.bg-slate-900:not(.print-paper *):not([class*="dark:bg-"]) {
+  background-color: #1e293b;
+  border: 1px solid #475569;
+  color: #f8fafc;
+}
+html.dark button.bg-slate-900:hover:not(.print-paper *):not([class*="dark:bg-"]),
+html.dark a.bg-slate-900:hover:not(.print-paper *):not([class*="dark:bg-"]) {
+  background-color: #334155;
+}
+html.dark .bg-slate-900.rounded-2xl:not(.print-paper *) {
+  background-color: #020617;
+  border: 1px solid #334155;
+}
+
+/* Interactive hovers */
+html.dark .hover\:bg-slate-50:hover:not(.print-paper):not(.print-paper *),
+html.dark .hover\:bg-slate-50\/60:hover:not(.print-paper):not(.print-paper *),
+html.dark .hover\:bg-slate-50\/70:hover:not(.print-paper):not(.print-paper *),
+html.dark .hover\:bg-slate-100:hover:not(.print-paper):not(.print-paper *),
+html.dark .hover\:bg-slate-200:hover:not(.print-paper):not(.print-paper *) {
+  background-color: #1e293b;
+}
+
+html.dark .hover\:bg-rose-50:hover:not(.print-paper):not(.print-paper *) {
+  background-color: rgba(136, 19, 55, 0.42);
+}
+
+html.dark .hover\:bg-emerald-50:hover:not(.print-paper):not(.print-paper *) {
+  background-color: rgba(6, 78, 59, 0.42);
+}
+
+html.dark .hover\:text-slate-900:hover:not(.print-paper):not(.print-paper *) {
+  color: #f8fafc;
+}
+
+/* Form controls */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not(.print-paper *),
+html.dark select:not(.print-paper *),
+html.dark textarea:not(.print-paper *) {
+  background-color: #0f172a;
+  color: #f8fafc;
+  border-color: #334155;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748b;
+}
+
+/* Dark mode Recharts defaults */
+html.dark .recharts-cartesian-grid line {
+  stroke: #334155;
+}
+html.dark .recharts-cartesian-axis-line {
+  stroke: #475569;
+}
+html.dark .recharts-text {
+  fill: #94a3b8;
+}
+html.dark .recharts-legend-item-text {
+  color: #cbd5e1 !important;
 }

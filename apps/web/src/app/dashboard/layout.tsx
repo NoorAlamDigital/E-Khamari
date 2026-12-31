@@ -30,6 +30,7 @@ import {
 } from '@/lib/inventory-context';
 import { LowStockBell } from '@/components/low-stock-bell';
 import { FarmerFeedbackButton } from '@/components/farmer-feedback';
+import { ThemeToggle } from '@/components/theme-toggle';
 
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'ড্যাশবোর্ড', icon: LayoutDashboard },
@@ -56,9 +57,10 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   }, [pathname]);
 
   const authFooter = (
-    <div className="flex flex-col gap-2.5 p-3 m-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+    <div className="flex flex-col gap-2.5 p-3 m-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs">
+      <ThemeToggle variant="sidebar" />
       <FarmerFeedbackButton variant="sidebar" />
-      <div className="flex items-center gap-1.5 font-semibold pt-1 border-t border-slate-200/80">
+      <div className="flex items-center gap-1.5 font-semibold pt-1.5 border-t border-slate-200/80 dark:border-slate-700">
         {user && isConfigured ? (
           <>
             <Cloud className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -147,9 +149,9 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
     NAV_ITEMS.find((item) => item.href === pathname)?.label || 'ড্যাশবোর্ড';
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-slate-50">
+    <div className="min-h-screen flex flex-col md:flex-row bg-slate-50 dark:bg-slate-950">
       {/* Mobile Top Header */}
-      <header className="md:hidden sticky top-0 z-30 h-14 px-4 bg-white/95 backdrop-blur border-b border-slate-200 flex items-center justify-between gap-2">
+      <header className="md:hidden sticky top-0 z-30 h-14 px-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -159,15 +161,16 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
           >
             <Menu className="w-5 h-5" />
           </button>
-          <Link href="/" className="flex items-center gap-2 shrink-0">
-            <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center">
+          <Link href="/" className="flex items-center gap-2 min-w-0">
+            <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
               <Sprout className="w-4 h-4" />
             </div>
             <span className="font-bold text-sm text-slate-900 truncate">{currentLabel}</span>
           </Link>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
+          <ThemeToggle variant="icon" />
           <FarmerFeedbackButton variant="icon" />
           <LowStockBell align="right" />
           <Link
@@ -195,8 +198,8 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             className="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px]"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative w-72 max-w-[85vw] h-full bg-white shadow-xl flex flex-col">
-            <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200">
+          <aside className="relative w-72 max-w-[85vw] h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shadow-xl flex flex-col">
+            <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
               <Link href="/" className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center">
                   <Sprout className="w-4 h-4" />
@@ -219,8 +222,8 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Desktop Sticky Sidebar */}
-      <aside className="hidden md:flex md:sticky md:top-0 md:h-screen w-64 shrink-0 bg-white border-r border-slate-200 flex-col">
-        <div className="h-16 px-4 flex items-center justify-between gap-2 border-b border-slate-200 shrink-0">
+      <aside className="hidden md:flex md:sticky md:top-0 md:h-screen w-64 shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex-col">
+        <div className="h-16 px-4 flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 shrink-0">
           <Link href="/" className="flex items-center gap-2 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
               <Sprout className="w-4 h-4" />
@@ -228,6 +231,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             <span className="font-bold text-slate-900 truncate">e-KHAMARI</span>
           </Link>
           <div className="flex items-center gap-1 shrink-0">
+            <ThemeToggle variant="icon" />
             <LowStockBell align="left" />
             <Link
               href="/"

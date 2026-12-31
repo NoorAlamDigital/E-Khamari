@@ -18,6 +18,7 @@ import {
   YAxis,
 } from 'recharts';
 import type { MilkProductionLog } from '@/lib/firestore-service';
+import { useTheme } from '@/lib/theme-context';
 
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
 
@@ -192,6 +193,8 @@ export function MonthlyMilkAverageChart({
   todayStr,
   isSignedIn,
 }: MonthlyMilkAverageChartProps) {
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
   const [mounted, setMounted] = useState(false);
   const [monthRange, setMonthRange] = useState<6 | 12>(6);
   const [metricView, setMetricView] = useState<'both' | 'herd' | 'perCow'>('both');
@@ -458,15 +461,19 @@ export function MonthlyMilkAverageChart({
           <div className="w-full h-[280px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={plottedPoints} margin={{ top: 10, right: 16, left: -12, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke={isDark ? '#334155' : '#e2e8f0'}
+                  vertical={false}
+                />
                 <XAxis
                   dataKey="label"
-                  tick={{ fill: '#64748b', fontSize: 11 }}
-                  axisLine={{ stroke: '#cbd5e1' }}
+                  tick={{ fill: isDark ? '#94a3b8' : '#64748b', fontSize: 11 }}
+                  axisLine={{ stroke: isDark ? '#475569' : '#cbd5e1' }}
                   tickLine={false}
                 />
                 <YAxis
-                  tick={{ fill: '#64748b', fontSize: 11 }}
+                  tick={{ fill: isDark ? '#94a3b8' : '#64748b', fontSize: 11 }}
                   axisLine={false}
                   tickLine={false}
                   unit="L"

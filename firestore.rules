@@ -16,6 +16,7 @@ rules_version = '2';
 //   - district: string (optional, 0-100 chars)
 //   - upazila: string (optional, 0-100 chars)
 //   - avatarUrl: string (optional, valid http/https URL, <= 1000 chars)
+//   - themePreference: string (optional, enum: light|dark|system)
 //   - createdAt: string (required, immutable, ISO 8601 or YYYY-MM-DD)
 //   - updatedAt: string (required, ISO 8601 or YYYY-MM-DD)
 //
@@ -381,7 +382,8 @@ service cloud.firestore {
     function isValidUser(data, uid) {
       return hasOnlyAllowedFields([
                'uid', 'name', 'phone', 'email', 'role',
-               'district', 'upazila', 'avatarUrl', 'createdAt', 'updatedAt'
+               'district', 'upazila', 'avatarUrl', 'themePreference',
+               'createdAt', 'updatedAt'
              ]) &&
              hasRequiredFields(['uid', 'name', 'role', 'createdAt', 'updatedAt']) &&
              isValidString(data.uid, 1, 128) &&
@@ -393,6 +395,7 @@ service cloud.firestore {
              isValidOptionalStringField(data, 'district', 0, 100) &&
              isValidOptionalStringField(data, 'upazila', 0, 100) &&
              (!('avatarUrl' in data) || isValidUrl(data.avatarUrl)) &&
+             (!('themePreference' in data) || data.themePreference in ['light', 'dark', 'system']) &&
              isValidDateOrIsoString(data.createdAt) &&
              isValidDateOrIsoString(data.updatedAt);
     }

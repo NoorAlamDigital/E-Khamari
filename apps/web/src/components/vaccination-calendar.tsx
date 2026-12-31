@@ -31,6 +31,10 @@ interface VaccinationCalendarProps {
   onCompleteAndReschedule: (record: HealthRecord) => void;
   onOpenCertificate: (cattleId: string) => void;
   onDeleteRecord: (id: string) => void;
+  selectedIds?: string[];
+  onToggleSelect?: (id: string) => void;
+  onBatchComplete?: () => void;
+  batchCompleting?: boolean;
 }
 
 const WEEKDAYS_BN = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'শুক্র', 'শনি'];
@@ -132,6 +136,10 @@ export function VaccinationCalendar({
   onCompleteAndReschedule,
   onOpenCertificate,
   onDeleteRecord,
+  selectedIds = [],
+  onToggleSelect,
+  onBatchComplete,
+  batchCompleting = false,
 }: VaccinationCalendarProps) {
   const todayParts = useMemo(() => parseDateParts(todayStr), [todayStr]);
   const [viewYear, setViewYear] = useState(todayParts.year);
@@ -208,6 +216,10 @@ export function VaccinationCalendar({
   }, [schedules, todayStr]);
 
   const selectedDayItems = schedulesByDate.get(selectedDate) ?? [];
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const selectedDayCheckedCount = selectedDayItems.filter((item) =>
+    selectedIdSet.has(item.record.id)
+  ).length;
   const isPhoneValid = SMS_PHONE_REGEX.test(smsPhone.trim());
 
   function goToPrevMonth() {
@@ -443,9 +455,22 @@ export function VaccinationCalendar({
               )}
             </h4>
           </div>
-          <span className="text-xs font-medium text-slate-500">
-            {toBengaliNumber(selectedDayItems.length)}টি টিকা নির্ধারিত
-          </span>
+          <div className="flex items-center gap-2 flex-wrap">
+            {onBatchComplete && selectedDayCheckedCount > 0 && (
+              <button
+                type="button"
+                disabled={batchCompleting}
+                onClick={onBatchComplete}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                নির্বাচিত {toBengaliNumber(selectedDayCheckedCount)}টি সম্পন্ন
+              </button>
+            )}
+            <span className="text-xs font-medium text-slate-500">
+              {toBengaliNumber(selectedDayItems.length)}টি টিকা নির্ধারিত
+            </span>
+          </div>
         </div>
 
         {selectedDayItems.length === 0 ? (
@@ -458,13 +483,26 @@ export function VaccinationCalendar({
               const { record, cattle, daysRemaining, urgency } = item;
               const tone = getToneClasses(item);
               const smsSent = smsSentKeySet.has(`${record.id}__${record.nextDueDate ?? ''}`);
+              const isRowChecked = selectedIdSet.has(record.id);
 
               return (
                 <div
                   key={record.id}
-                  className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white"
+                  className={`p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
+                    isRowChecked ? 'bg-emerald-50/40' : 'bg-white'
+                  }`}
                 >
-                  <div className="space-y-1.5 min-w-0">
+                  <div className="flex items-start gap-3 min-w-0">
+                    {onToggleSelect && (
+                      <input
+                        type="checkbox"
+                        checked={isRowChecked}
+                        onChange={() => onToggleSelect(record.id)}
+                        aria-label={`${cattle?.tagNumber ?? 'পশু'} • ${record.title} নির্বাচন করুন`}
+                        className="mt-1 w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0 cursor-pointer"
+                      />
+                    )}
+                    <div className="space-y-1.5 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
                         {cattle?.tagNumber ?? 'পশু'}
@@ -500,6 +538,7 @@ export function VaccinationCalendar({
                       {record.vetName ? ` • চিকিৎসক: ${record.vetName}` : ''}
                     </p>
                     {record.notes && <p className="text-xs text-slate-500">{record.notes}</p>}
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0 flex-wrap">
