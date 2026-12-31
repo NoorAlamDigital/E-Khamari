@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Sprout,
 } from 'lucide-react';
+import { InstallAppButton } from '@/components/InstallAppButton';
 
 const PORTALS = [
   {
@@ -92,13 +93,7 @@ export default function HomePage() {
             </Link>
           </nav>
 
-          <Link
-            href="/dashboard"
-            className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs sm:text-sm font-semibold hover:bg-emerald-700 transition-colors shadow-sm shrink-0"
-          >
-            ওয়েব অ্যাপ খুলুন
-            <ArrowRight className="w-4 h-4" />
-          </Link>
+          <InstallAppButton />
         </div>
       </header>
 

@@ -1,6 +1,10 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { AuthProvider } from '@/lib/auth-context';
+
+export const viewport: Viewport = {
+  themeColor: '#059669',
+};
 
 export const metadata: Metadata = {
   title: 'e-KHAMARI (স্মার্ট খামারি) | Smart Livestock & Farm Platform',
