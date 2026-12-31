@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ShieldCheck,
   Users,
@@ -12,29 +12,21 @@ import {
   BarChart3,
   CheckCheck,
 } from 'lucide-react';
+import { useAuth } from '@/lib/auth-context';
+import {
+  listAdminApprovals,
+  listAdminNotifications,
+  markAllAdminNotificationsRead,
+  updateAdminApprovalStatus,
+  type AdminApprovalRecord,
+  type AdminNotificationRecord,
+} from '@/lib/firestore-service';
 
-interface ApprovalItem {
-  id: string;
-  type: 'listing' | 'vet' | 'supplier' | 'group_buy';
-  typeLabel: string;
-  title: string;
-  submittedBy: string;
-  date: string;
-  status: 'pending' | 'approved' | 'rejected';
-}
-
-interface NotificationItem {
-  id: string;
-  title: string;
-  detail: string;
-  time: string;
-  read: boolean;
-  level: 'info' | 'warning' | 'success';
-}
-
-const INITIAL_APPROVALS: ApprovalItem[] = [
+const INITIAL_APPROVALS: AdminApprovalRecord[] = [
   {
-    id: 'AP-101',
+    id: 'seed_AP-101',
+    ownerId: 'seed',
+    code: 'AP-101',
     type: 'listing',
     typeLabel: 'গরুর হাট',
     title: 'ব্রাহমা ক্রস ষাঁড় (৫২০ কেজি) — EKH-HAAT-108',
@@ -43,7 +35,9 @@ const INITIAL_APPROVALS: ApprovalItem[] = [
     status: 'pending',
   },
   {
-    id: 'AP-102',
+    id: 'seed_AP-102',
+    ownerId: 'seed',
+    code: 'AP-102',
     type: 'vet',
     typeLabel: 'টেলি-ভেট',
     title: 'ডা. কামরুল হাসান (DVM, MS) — BVC ভেরিফিকেশন',
@@ -52,7 +46,9 @@ const INITIAL_APPROVALS: ApprovalItem[] = [
     status: 'pending',
   },
   {
-    id: 'AP-103',
+    id: 'seed_AP-103',
+    ownerId: 'seed',
+    code: 'AP-103',
     type: 'group_buy',
     typeLabel: 'যৌথ ক্রয়',
     title: 'ডেইরি ফিড ৫০ বস্তার নতুন ক্যাম্পেইন',
@@ -61,7 +57,9 @@ const INITIAL_APPROVALS: ApprovalItem[] = [
     status: 'pending',
   },
   {
-    id: 'AP-104',
+    id: 'seed_AP-104',
+    ownerId: 'seed',
+    code: 'AP-104',
     type: 'supplier',
     typeLabel: 'ইকুইপমেন্টস',
     title: 'অ্যাগ্রো টেক বাংলাদেশ — বিক্রেতা প্রোফাইল আপডেট',
@@ -71,30 +69,36 @@ const INITIAL_APPROVALS: ApprovalItem[] = [
   },
 ];
 
-const INITIAL_NOTIFICATIONS: NotificationItem[] = [
+const INITIAL_NOTIFICATIONS: AdminNotificationRecord[] = [
   {
-    id: 'N-1',
+    id: 'seed_N-1',
+    ownerId: 'seed',
     title: 'টিকা রিমাইন্ডার: TAG-101 ও TAG-104',
     detail: 'আগামী ৭ দিনের মধ্যে খুরা রোগ (FMD) টিকার পরবর্তী ডোজ নির্ধারিত।',
     time: '১০ মিনিট আগে',
     read: false,
     level: 'warning',
+    createdAt: '2026-12-31T10:00:00Z',
   },
   {
-    id: 'N-2',
+    id: 'seed_N-2',
+    ownerId: 'seed',
     title: 'যৌথ ক্রয় লক্ষ্যমাত্রা কাছাকাছি',
     detail: 'প্রিমিয়াম ডেইরি ফিড ক্যাম্পেইনে ৭৬% (৩৮/৫০ বস্তা) বুকিং সম্পন্ন হয়েছে।',
     time: '১ ঘণ্টা আগে',
     read: false,
     level: 'success',
+    createdAt: '2026-12-31T09:00:00Z',
   },
   {
-    id: 'N-3',
+    id: 'seed_N-3',
+    ownerId: 'seed',
     title: 'নতুন টেলি-ভেট অ্যাপয়েন্টমেন্ট',
     detail: 'ডা. মাহফুজুর রহমানের সাথে ভিডিও পরামর্শের নতুন রিকোয়েস্ট এসেছে।',
     time: '৩ ঘণ্টা আগে',
     read: true,
     level: 'info',
+    createdAt: '2026-12-31T07:00:00Z',
   },
 ];
 
@@ -108,18 +112,37 @@ const PORTAL_REPORT = [
 ];
 
 export default function AdminDashboardPage() {
-  const [approvals, setApprovals] = useState<ApprovalItem[]>(INITIAL_APPROVALS);
-  const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+  const { user } = useAuth();
+  const ownerId = user?.uid ?? null;
+  const [approvals, setApprovals] = useState<AdminApprovalRecord[]>(INITIAL_APPROVALS);
+  const [notifications, setNotifications] = useState<AdminNotificationRecord[]>(INITIAL_NOTIFICATIONS);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([
+      listAdminApprovals(ownerId, INITIAL_APPROVALS),
+      listAdminNotifications(ownerId, INITIAL_NOTIFICATIONS),
+    ]).then(([loadedApprovals, loadedNotifications]) => {
+      if (!active) return;
+      setApprovals(loadedApprovals);
+      setNotifications(loadedNotifications);
+    });
+    return () => {
+      active = false;
+    };
+  }, [ownerId]);
 
   const pendingCount = approvals.filter((a) => a.status === 'pending').length;
   const unreadCount = notifications.filter((n) => !n.read).length;
 
-  function updateApproval(id: string, status: 'approved' | 'rejected') {
-    setApprovals((prev) => prev.map((a) => (a.id === id ? { ...a, status } : a)));
+  async function updateApproval(id: string, status: 'approved' | 'rejected') {
+    const next = await updateAdminApprovalStatus(ownerId, id, status, approvals);
+    setApprovals(next);
   }
 
-  function markAllRead() {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+  async function markAllRead() {
+    const next = await markAllAdminNotificationsRead(ownerId, notifications);
+    setNotifications(next);
   }
 
   function downloadCsvReport() {
@@ -270,7 +293,7 @@ export default function AdminDashboardPage() {
             >
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[11px] font-mono font-bold text-slate-500">{item.id}</span>
+                  <span className="text-[11px] font-mono font-bold text-slate-500">{item.code}</span>
                   <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
                     {item.typeLabel}
                   </span>

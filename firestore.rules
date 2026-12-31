@@ -178,6 +178,103 @@ rules_version = '2';
 //   - status: string (required, enum: submitted|reviewed|planned)
 //   - createdAt: string (required, immutable, ISO 8601 or YYYY-MM-DD)
 //
+// Collection: groupBuyBookings
+// Document ID: {bookingId}
+// Fields:
+//   - id: string (optional, 1-128 chars)
+//   - ownerId: string (required, immutable, matches auth.uid, 1-128 chars)
+//   - feedId: string (required, 1-128 chars)
+//   - feedName: string (required, 1-200 chars)
+//   - unit: string (required, 1-60 chars)
+//   - quantity: number (required, > 0, <= 10000)
+//   - unitPriceBdt: number (required, >= 0, <= 1000000)
+//   - totalBdt: number (required, >= 0, <= 100000000)
+//   - bookedAt: string (required, immutable, ISO 8601 or YYYY-MM-DD)
+//
+// Collection: equipmentOrders
+// Document ID: {orderId}
+// Fields:
+//   - id: string (optional, 1-128 chars)
+//   - ownerId: string (required, immutable, matches auth.uid, 1-128 chars)
+//   - orderCode: string (required, 1-40 chars)
+//   - itemId: string (required, 1-128 chars)
+//   - name: string (required, 1-200 chars)
+//   - priceBdt: number (required, > 0, <= 100000000)
+//   - status: string (required, enum: pending|confirmed|delivered|cancelled)
+//   - date: string (required, ISO 8601 or YYYY-MM-DD)
+//
+// Collection: cattleListings
+// Document ID: {listingId}
+// Fields:
+//   - id: string (optional, 1-128 chars)
+//   - ownerId: string (required, immutable, matches auth.uid, 1-128 chars)
+//   - qrCodeId: string (required, 1-100 chars)
+//   - title: string (required, 1-200 chars)
+//   - breed: string (required, enum: local|crossbred|friesian|sahiwal|brahma|other)
+//   - purpose: string (required, enum: dairy|beef|breeding)
+//   - ageMonths: number (required, 0-480)
+//   - weightKg: number (required, > 0, <= 2000)
+//   - priceBdt: number (required, > 0, <= 100000000)
+//   - location: string (required, 1-200 chars)
+//   - sellerName: string (required, 1-120 chars)
+//   - sellerPhone: string (required, 6-25 chars, phone pattern)
+//   - vaccinated: bool (required)
+//   - dailyMilkLiters: number (optional, 0-150)
+//   - createdAt: string (required, immutable, ISO 8601 or YYYY-MM-DD)
+//
+// Collection: jobApplications
+// Document ID: {appId}
+// Fields:
+//   - id: string (optional, 1-128 chars)
+//   - ownerId: string (required, immutable, matches auth.uid, 1-128 chars)
+//   - jobId: string (required, 1-128 chars)
+//   - jobTitle: string (required, 1-200 chars)
+//   - farmName: string (required, 1-120 chars)
+//   - salaryBdt: number (required, >= 0, <= 1000000)
+//   - status: string (required, 'applied' on create)
+//   - appliedAt: string (required, ISO 8601 or YYYY-MM-DD)
+//
+// Collection: vetAppointments
+// Document ID: {appointmentId}
+// Fields:
+//   - id: string (optional, 1-128 chars)
+//   - ownerId: string (required, immutable, matches auth.uid, 1-128 chars)
+//   - appointmentCode: string (required, 1-40 chars)
+//   - vetId: string (required, 1-128 chars)
+//   - vetName: string (required, 1-120 chars)
+//   - mode: string (required, enum: video|audio)
+//   - cattleTag: string (required, 1-80 chars)
+//   - symptoms: string (required, 1-1200 chars)
+//   - scheduledDate: string (required, ISO 8601 or YYYY-MM-DD)
+//   - feeBdt: number (required, >= 0, <= 100000)
+//   - status: string (required, enum: pending|confirmed|completed|cancelled)
+//   - createdAt: string (required, immutable, ISO 8601 or YYYY-MM-DD)
+//
+// Collection: adminApprovals
+// Document ID: {approvalId}
+// Fields:
+//   - id: string (optional, 1-128 chars)
+//   - ownerId: string (required, immutable, matches auth.uid, 1-128 chars)
+//   - code: string (required, 1-40 chars)
+//   - type: string (required, enum: listing|vet|supplier|group_buy)
+//   - typeLabel: string (required, 1-60 chars)
+//   - title: string (required, 1-200 chars)
+//   - submittedBy: string (required, 1-120 chars)
+//   - date: string (required, ISO 8601 or YYYY-MM-DD)
+//   - status: string (required, enum: pending|approved|rejected)
+//
+// Collection: adminNotifications
+// Document ID: {notificationId}
+// Fields:
+//   - id: string (optional, 1-128 chars)
+//   - ownerId: string (required, immutable, matches auth.uid, 1-128 chars)
+//   - title: string (required, 1-200 chars)
+//   - detail: string (required, 1-600 chars)
+//   - time: string (required, 1-80 chars)
+//   - read: bool (required)
+//   - level: string (required, enum: info|warning|success)
+//   - createdAt: string (required, immutable, ISO 8601 or YYYY-MM-DD)
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -271,6 +368,10 @@ service cloud.firestore {
 
     function isValidCattlePurpose(purpose) {
       return purpose in ['dairy', 'beef', 'breeding'];
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && request.auth.token.admin == true;
     }
 
     // ===============================================================
@@ -557,6 +658,158 @@ service cloud.firestore {
              isValidDateOrIsoString(data.createdAt);
     }
 
+    function isValidGroupBuyBooking(data) {
+      return hasOnlyAllowedFields([
+               'id', 'ownerId', 'feedId', 'feedName', 'unit',
+               'quantity', 'unitPriceBdt', 'totalBdt', 'bookedAt'
+             ]) &&
+             hasRequiredFields([
+               'ownerId', 'feedId', 'feedName', 'unit',
+               'quantity', 'unitPriceBdt', 'totalBdt', 'bookedAt'
+             ]) &&
+             isValidOptionalStringField(data, 'id', 1, 128) &&
+             isValidString(data.ownerId, 1, 128) &&
+             isValidString(data.feedId, 1, 128) &&
+             isValidString(data.feedName, 1, 200) &&
+             isValidString(data.unit, 1, 60) &&
+             data.quantity is number && data.quantity > 0 && data.quantity <= 10000 &&
+             data.unitPriceBdt is number && data.unitPriceBdt >= 0 && data.unitPriceBdt <= 1000000 &&
+             data.totalBdt is number && data.totalBdt >= 0 && data.totalBdt <= 100000000 &&
+             isValidDateOrIsoString(data.bookedAt);
+    }
+
+    function isValidEquipmentOrder(data) {
+      return hasOnlyAllowedFields([
+               'id', 'ownerId', 'orderCode', 'itemId', 'name',
+               'priceBdt', 'status', 'date'
+             ]) &&
+             hasRequiredFields([
+               'ownerId', 'orderCode', 'itemId', 'name',
+               'priceBdt', 'status', 'date'
+             ]) &&
+             isValidOptionalStringField(data, 'id', 1, 128) &&
+             isValidString(data.ownerId, 1, 128) &&
+             isValidString(data.orderCode, 1, 40) &&
+             isValidString(data.itemId, 1, 128) &&
+             isValidString(data.name, 1, 200) &&
+             data.priceBdt is number && data.priceBdt > 0 && data.priceBdt <= 100000000 &&
+             data.status in ['pending', 'confirmed', 'delivered', 'cancelled'] &&
+             isValidDateOrIsoString(data.date);
+    }
+
+    function isValidCattleListing(data) {
+      return hasOnlyAllowedFields([
+               'id', 'ownerId', 'qrCodeId', 'title', 'breed', 'purpose',
+               'ageMonths', 'weightKg', 'priceBdt', 'location',
+               'sellerName', 'sellerPhone', 'vaccinated', 'dailyMilkLiters',
+               'createdAt'
+             ]) &&
+             hasRequiredFields([
+               'ownerId', 'qrCodeId', 'title', 'breed', 'purpose',
+               'ageMonths', 'weightKg', 'priceBdt', 'location',
+               'sellerName', 'sellerPhone', 'vaccinated', 'createdAt'
+             ]) &&
+             isValidOptionalStringField(data, 'id', 1, 128) &&
+             isValidString(data.ownerId, 1, 128) &&
+             isValidString(data.qrCodeId, 1, 100) &&
+             isValidString(data.title, 1, 200) &&
+             isValidCattleBreed(data.breed) &&
+             isValidCattlePurpose(data.purpose) &&
+             data.ageMonths is number && data.ageMonths >= 0 && data.ageMonths <= 480 &&
+             data.weightKg is number && data.weightKg > 0 && data.weightKg <= 2000 &&
+             data.priceBdt is number && data.priceBdt > 0 && data.priceBdt <= 100000000 &&
+             isValidString(data.location, 1, 200) &&
+             isValidString(data.sellerName, 1, 120) &&
+             isValidString(data.sellerPhone, 6, 25) &&
+             data.sellerPhone.matches("^[0-9+\\-\\s()]{6,25}$") &&
+             data.vaccinated is bool &&
+             isValidOptionalNumberField(data, 'dailyMilkLiters', 0, 150) &&
+             isValidDateOrIsoString(data.createdAt);
+    }
+
+    function isValidJobApplication(data) {
+      return hasOnlyAllowedFields([
+               'id', 'ownerId', 'jobId', 'jobTitle', 'farmName',
+               'salaryBdt', 'status', 'appliedAt'
+             ]) &&
+             hasRequiredFields([
+               'ownerId', 'jobId', 'jobTitle', 'farmName',
+               'salaryBdt', 'status', 'appliedAt'
+             ]) &&
+             isValidOptionalStringField(data, 'id', 1, 128) &&
+             isValidString(data.ownerId, 1, 128) &&
+             isValidString(data.jobId, 1, 128) &&
+             isValidString(data.jobTitle, 1, 200) &&
+             isValidString(data.farmName, 1, 120) &&
+             data.salaryBdt is number && data.salaryBdt >= 0 && data.salaryBdt <= 1000000 &&
+             data.status in ['applied', 'shortlisted', 'accepted', 'rejected', 'withdrawn'] &&
+             isValidDateOrIsoString(data.appliedAt);
+    }
+
+    function isValidVetAppointment(data) {
+      return hasOnlyAllowedFields([
+               'id', 'ownerId', 'appointmentCode', 'vetId', 'vetName',
+               'mode', 'cattleTag', 'symptoms', 'scheduledDate',
+               'feeBdt', 'status', 'createdAt'
+             ]) &&
+             hasRequiredFields([
+               'ownerId', 'appointmentCode', 'vetId', 'vetName',
+               'mode', 'cattleTag', 'symptoms', 'scheduledDate',
+               'feeBdt', 'status', 'createdAt'
+             ]) &&
+             isValidOptionalStringField(data, 'id', 1, 128) &&
+             isValidString(data.ownerId, 1, 128) &&
+             isValidString(data.appointmentCode, 1, 40) &&
+             isValidString(data.vetId, 1, 128) &&
+             isValidString(data.vetName, 1, 120) &&
+             data.mode in ['video', 'audio'] &&
+             isValidString(data.cattleTag, 1, 80) &&
+             isValidString(data.symptoms, 1, 1200) &&
+             isValidDateOrIsoString(data.scheduledDate) &&
+             data.feeBdt is number && data.feeBdt >= 0 && data.feeBdt <= 100000 &&
+             data.status in ['pending', 'confirmed', 'completed', 'cancelled'] &&
+             isValidDateOrIsoString(data.createdAt);
+    }
+
+    function isValidAdminApproval(data) {
+      return hasOnlyAllowedFields([
+               'id', 'ownerId', 'code', 'type', 'typeLabel',
+               'title', 'submittedBy', 'date', 'status'
+             ]) &&
+             hasRequiredFields([
+               'ownerId', 'code', 'type', 'typeLabel',
+               'title', 'submittedBy', 'date', 'status'
+             ]) &&
+             isValidOptionalStringField(data, 'id', 1, 128) &&
+             isValidString(data.ownerId, 1, 128) &&
+             isValidString(data.code, 1, 40) &&
+             data.type in ['listing', 'vet', 'supplier', 'group_buy'] &&
+             isValidString(data.typeLabel, 1, 60) &&
+             isValidString(data.title, 1, 200) &&
+             isValidString(data.submittedBy, 1, 120) &&
+             isValidDateOrIsoString(data.date) &&
+             data.status in ['pending', 'approved', 'rejected'];
+    }
+
+    function isValidAdminNotification(data) {
+      return hasOnlyAllowedFields([
+               'id', 'ownerId', 'title', 'detail', 'time',
+               'read', 'level', 'createdAt'
+             ]) &&
+             hasRequiredFields([
+               'ownerId', 'title', 'detail', 'time',
+               'read', 'level', 'createdAt'
+             ]) &&
+             isValidOptionalStringField(data, 'id', 1, 128) &&
+             isValidString(data.ownerId, 1, 128) &&
+             isValidString(data.title, 1, 200) &&
+             isValidString(data.detail, 1, 600) &&
+             isValidString(data.time, 1, 80) &&
+             data.read is bool &&
+             data.level in ['info', 'warning', 'success'] &&
+             isValidDateOrIsoString(data.createdAt);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -713,6 +966,103 @@ service cloud.firestore {
                     request.resource.data.status == 'submitted';
       allow update: if false;
       allow delete: if isValidId(feedbackId) && isOwnerByField();
+    }
+
+    // Group Buy Feed Bookings: owner-scoped via ownerId.
+    match /groupBuyBookings/{bookingId} {
+      allow get: if isValidId(bookingId) && isOwnerByField();
+      allow list: if isOwnerByField();
+      allow create: if isValidId(bookingId) &&
+                    isCreatingOwnDoc() &&
+                    isValidGroupBuyBooking(request.resource.data);
+      allow update: if isValidId(bookingId) &&
+                    isOwnerByField() &&
+                    areImmutableFieldsUnchanged(['ownerId', 'bookedAt']) &&
+                    isValidGroupBuyBooking(request.resource.data);
+      allow delete: if isValidId(bookingId) && isOwnerByField();
+    }
+
+    // Equipment Orders: owner-scoped via ownerId.
+    match /equipmentOrders/{orderId} {
+      allow get: if isValidId(orderId) && isOwnerByField();
+      allow list: if isOwnerByField();
+      allow create: if isValidId(orderId) &&
+                    isCreatingOwnDoc() &&
+                    isValidEquipmentOrder(request.resource.data);
+      allow update: if isValidId(orderId) &&
+                    isOwnerByField() &&
+                    areImmutableFieldsUnchanged(['ownerId']) &&
+                    isValidEquipmentOrder(request.resource.data);
+      allow delete: if isValidId(orderId) && isOwnerByField();
+    }
+
+    // Digital Cattle Marketplace Listings: readable by authenticated users,
+    // writable/deletable only by owner.
+    match /cattleListings/{listingId} {
+      allow read: if isAuthenticated();
+      allow create: if isValidId(listingId) &&
+                    isCreatingOwnDoc() &&
+                    isValidCattleListing(request.resource.data);
+      allow update: if isValidId(listingId) &&
+                    isOwnerByField() &&
+                    areImmutableFieldsUnchanged(['ownerId', 'createdAt']) &&
+                    isValidCattleListing(request.resource.data);
+      allow delete: if isValidId(listingId) && isOwnerByField();
+    }
+
+    // Job Applications: owner-scoped via ownerId (create/read/delete only; no updates).
+    match /jobApplications/{appId} {
+      allow get: if isValidId(appId) && isOwnerByField();
+      allow list: if isOwnerByField();
+      allow create: if isValidId(appId) &&
+                    isCreatingOwnDoc() &&
+                    isValidJobApplication(request.resource.data) &&
+                    request.resource.data.status == 'applied';
+      allow update: if false;
+      allow delete: if isValidId(appId) && isOwnerByField();
+    }
+
+    // Vet Telemedicine Appointments: owner-scoped via ownerId.
+    match /vetAppointments/{appointmentId} {
+      allow get: if isValidId(appointmentId) && isOwnerByField();
+      allow list: if isOwnerByField();
+      allow create: if isValidId(appointmentId) &&
+                    isCreatingOwnDoc() &&
+                    isValidVetAppointment(request.resource.data);
+      allow update: if isValidId(appointmentId) &&
+                    isOwnerByField() &&
+                    areImmutableFieldsUnchanged(['ownerId', 'createdAt']) &&
+                    isValidVetAppointment(request.resource.data);
+      allow delete: if isValidId(appointmentId) && isOwnerByField();
+    }
+
+    // Admin Approvals: owner-scoped via ownerId or admin custom claim.
+    match /adminApprovals/{approvalId} {
+      allow get: if isValidId(approvalId) && (isOwnerByField() || isAdmin());
+      allow list: if isOwnerByField() || isAdmin();
+      allow create: if isValidId(approvalId) &&
+                    isCreatingOwnDoc() &&
+                    isValidAdminApproval(request.resource.data) &&
+                    (request.resource.data.status == 'pending' || isAdmin());
+      allow update: if isValidId(approvalId) &&
+                    (isOwnerByField() || isAdmin()) &&
+                    areImmutableFieldsUnchanged(['ownerId']) &&
+                    isValidAdminApproval(request.resource.data);
+      allow delete: if isValidId(approvalId) && (isOwnerByField() || isAdmin());
+    }
+
+    // Admin Notifications: owner-scoped via ownerId.
+    match /adminNotifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isOwnerByField();
+      allow list: if isOwnerByField();
+      allow create: if isValidId(notificationId) &&
+                    isCreatingOwnDoc() &&
+                    isValidAdminNotification(request.resource.data);
+      allow update: if isValidId(notificationId) &&
+                    isOwnerByField() &&
+                    areImmutableFieldsUnchanged(['ownerId', 'createdAt']) &&
+                    isValidAdminNotification(request.resource.data);
+      allow delete: if isValidId(notificationId) && isOwnerByField();
     }
 
     // Default deny all other collections and paths.

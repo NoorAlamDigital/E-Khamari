@@ -1,12 +1,19 @@
 'use client';
 
-import { useState } from 'react';
-import type { CattleBreed, CattleListing, CattlePurpose } from '@ekhamari/shared';
+import { useEffect, useState } from 'react';
+import type { CattleBreed, CattlePurpose } from '@ekhamari/shared';
 import { QrCode, MapPin, ShieldCheck, Phone, Search, Plus, CheckCircle2 } from 'lucide-react';
+import { useAuth } from '@/lib/auth-context';
+import {
+  createCattleListing,
+  listCattleListings,
+  type CattleListingRecord,
+} from '@/lib/firestore-service';
 
-const INITIAL_LISTINGS: CattleListing[] = [
+const INITIAL_LISTINGS: CattleListingRecord[] = [
   {
     id: 'm1',
+    ownerId: 'seed',
     qrCodeId: 'EKH-HAAT-101',
     title: 'শুদ্ধ হলস্টেইন ফ্রিজিয়ান দুধেল গাভী',
     breed: 'friesian',
@@ -19,9 +26,11 @@ const INITIAL_LISTINGS: CattleListing[] = [
     sellerPhone: '01711-000111',
     vaccinated: true,
     dailyMilkLiters: 18,
+    createdAt: '2026-12-28',
   },
   {
     id: 'm2',
+    ownerId: 'seed',
     qrCodeId: 'EKH-HAAT-102',
     title: 'ব্রাহমা ক্রস কোরবানি ষাঁড়',
     breed: 'brahma',
@@ -33,9 +42,11 @@ const INITIAL_LISTINGS: CattleListing[] = [
     sellerName: 'পদ্মা এগ্রো ফার্ম',
     sellerPhone: '01812-222333',
     vaccinated: true,
+    createdAt: '2026-12-29',
   },
   {
     id: 'm3',
+    ownerId: 'seed',
     qrCodeId: 'EKH-HAAT-103',
     title: 'শাহীওয়াল সংকর বকনা বাছুর',
     breed: 'sahiwal',
@@ -47,6 +58,7 @@ const INITIAL_LISTINGS: CattleListing[] = [
     sellerName: 'রহমান ক্যাটল হাউজ',
     sellerPhone: '01915-444555',
     vaccinated: true,
+    createdAt: '2026-12-30',
   },
 ];
 
@@ -58,11 +70,23 @@ const PURPOSE_LABELS: Record<CattlePurpose | 'all', string> = {
 };
 
 export default function MarketplacePage() {
-  const [listings, setListings] = useState<CattleListing[]>(INITIAL_LISTINGS);
+  const { user, profile } = useAuth();
+  const ownerId = user?.uid ?? null;
+  const [listings, setListings] = useState<CattleListingRecord[]>(INITIAL_LISTINGS);
   const [purpose, setPurpose] = useState<CattlePurpose | 'all'>('all');
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    void listCattleListings(ownerId, INITIAL_LISTINGS).then((loaded) => {
+      if (active) setListings(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, [ownerId]);
 
   // New listing form state
   const [title, setTitle] = useState('');
@@ -81,24 +105,29 @@ export default function MarketplacePage() {
     return matchPurpose && matchSearch;
   });
 
-  function handleAddListing(e: React.FormEvent) {
+  async function handleAddListing(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim() || !location.trim()) return;
     const nextNum = 100 + listings.length + 1;
-    const created: CattleListing = {
-      id: `m${Date.now()}`,
-      qrCodeId: `EKH-HAAT-${nextNum}`,
-      title: title.trim(),
-      breed,
-      purpose: newPurpose,
-      ageMonths: 24,
-      weightKg,
-      priceBdt,
-      location: location.trim(),
-      sellerName: 'আমার খামার',
-      sellerPhone: '01700-000000',
-      vaccinated: true,
-    };
+    const created = await createCattleListing(
+      ownerId,
+      {
+        ownerId: ownerId ?? 'local',
+        qrCodeId: `EKH-HAAT-${nextNum}`,
+        title: title.trim(),
+        breed,
+        purpose: newPurpose,
+        ageMonths: 24,
+        weightKg,
+        priceBdt,
+        location: location.trim(),
+        sellerName: profile?.name || user?.displayName || 'আমার খামার',
+        sellerPhone: profile?.phone || '01700-000000',
+        vaccinated: true,
+        createdAt: new Date().toISOString().slice(0, 10),
+      },
+      listings
+    );
     setListings([created, ...listings]);
     setTitle('');
     setLocation('');

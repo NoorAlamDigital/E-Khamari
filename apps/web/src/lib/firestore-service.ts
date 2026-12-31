@@ -126,6 +126,13 @@ const LOCAL_KEYS = {
   inventoryItems: 'ekhamari_inventory_items_v1',
   farmTasks: 'ekhamari_farm_tasks_v1',
   userFeedbacks: 'ekhamari_user_feedbacks_v1',
+  groupBuyBookings: 'ekhamari_group_buy_bookings_v1',
+  equipmentOrders: 'ekhamari_equipment_orders_v1',
+  cattleListings: 'ekhamari_cattle_listings_v1',
+  jobApplications: 'ekhamari_job_applications_v1',
+  vetAppointments: 'ekhamari_vet_appointments_v1',
+  adminApprovals: 'ekhamari_admin_approvals_v1',
+  adminNotifications: 'ekhamari_admin_notifications_v1',
 };
 
 function readLocal<T>(key: string, fallback: T[]): T[] {
@@ -1008,6 +1015,441 @@ export async function removeUserFeedback(
     await deleteDoc(doc(db, 'userFeedbacks', id));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// ---------------- Group Buy Bookings (Animal Feed Portal) ----------------
+
+export interface GroupBuyBooking {
+  id: string;
+  ownerId: string;
+  feedId: string;
+  feedName: string;
+  unit: string;
+  quantity: number;
+  unitPriceBdt: number;
+  totalBdt: number;
+  bookedAt: string;
+}
+
+export async function listGroupBuyBookings(ownerId: string | null): Promise<GroupBuyBooking[]> {
+  const db = getFirebaseDb();
+  if (!db || !ownerId) {
+    return readLocal<GroupBuyBooking>(LOCAL_KEYS.groupBuyBookings, []);
+  }
+  const path = 'groupBuyBookings';
+  try {
+    const q = query(collection(db, path), where('ownerId', '==', ownerId), limit(100));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ ...(d.data() as GroupBuyBooking), id: d.id }))
+      .sort((a, b) => (b.bookedAt > a.bookedAt ? 1 : -1));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function createGroupBuyBooking(
+  ownerId: string | null,
+  booking: Omit<GroupBuyBooking, 'id'>,
+  currentList: GroupBuyBooking[]
+): Promise<GroupBuyBooking> {
+  const sanitized = stripUndefinedFields({
+    ...booking,
+    feedName: booking.feedName.trim().slice(0, 200),
+    unit: booking.unit.trim().slice(0, 60),
+    quantity: Math.max(1, Math.min(10000, Number(booking.quantity) || 1)),
+    unitPriceBdt: Math.max(0, Math.min(1000000, Number(booking.unitPriceBdt) || 0)),
+    totalBdt: Math.max(0, Math.min(100000000, Number(booking.totalBdt) || 0)),
+  });
+  const db = getFirebaseDb();
+  if (!db || !ownerId) {
+    const created: GroupBuyBooking = { ...sanitized, id: `gb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}` };
+    writeLocal(LOCAL_KEYS.groupBuyBookings, [created, ...currentList].slice(0, 100));
+    return created;
+  }
+  const path = 'groupBuyBookings';
+  try {
+    const payload = stripUndefinedFields({ ...sanitized, ownerId });
+    const ref = await addDoc(collection(db, path), payload);
+    return { ...payload, id: ref.id };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+// ---------------- Equipment Orders (Equipment Portal) ----------------
+
+export interface EquipmentOrderRecord {
+  id: string;
+  ownerId: string;
+  orderCode: string;
+  itemId: string;
+  name: string;
+  priceBdt: number;
+  status: 'pending' | 'confirmed' | 'delivered' | 'cancelled';
+  date: string;
+}
+
+export async function listEquipmentOrders(ownerId: string | null): Promise<EquipmentOrderRecord[]> {
+  const db = getFirebaseDb();
+  if (!db || !ownerId) {
+    return readLocal<EquipmentOrderRecord>(LOCAL_KEYS.equipmentOrders, []);
+  }
+  const path = 'equipmentOrders';
+  try {
+    const q = query(collection(db, path), where('ownerId', '==', ownerId), limit(100));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ ...(d.data() as EquipmentOrderRecord), id: d.id }))
+      .sort((a, b) => (b.date > a.date ? 1 : -1));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function createEquipmentOrder(
+  ownerId: string | null,
+  order: Omit<EquipmentOrderRecord, 'id'>,
+  currentList: EquipmentOrderRecord[]
+): Promise<EquipmentOrderRecord> {
+  const sanitized = stripUndefinedFields({
+    ...order,
+    orderCode: order.orderCode.trim().slice(0, 40),
+    name: order.name.trim().slice(0, 200),
+    priceBdt: Math.max(1, Math.min(100000000, Number(order.priceBdt) || 1)),
+  });
+  const db = getFirebaseDb();
+  if (!db || !ownerId) {
+    const created: EquipmentOrderRecord = { ...sanitized, id: `ord_${Date.now()}_${Math.random().toString(36).slice(2, 6)}` };
+    writeLocal(LOCAL_KEYS.equipmentOrders, [created, ...currentList].slice(0, 100));
+    return created;
+  }
+  const path = 'equipmentOrders';
+  try {
+    const payload = stripUndefinedFields({ ...sanitized, ownerId });
+    const ref = await addDoc(collection(db, path), payload);
+    return { ...payload, id: ref.id };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+// ---------------- Digital Cattle Marketplace Listings ----------------
+
+export interface CattleListingRecord {
+  id: string;
+  ownerId: string;
+  qrCodeId: string;
+  title: string;
+  breed: 'local' | 'crossbred' | 'friesian' | 'sahiwal' | 'brahma' | 'other';
+  purpose: 'dairy' | 'beef' | 'breeding';
+  ageMonths: number;
+  weightKg: number;
+  priceBdt: number;
+  location: string;
+  sellerName: string;
+  sellerPhone: string;
+  vaccinated: boolean;
+  dailyMilkLiters?: number;
+  createdAt: string;
+}
+
+export async function listCattleListings(
+  ownerId: string | null,
+  fallback: CattleListingRecord[]
+): Promise<CattleListingRecord[]> {
+  const db = getFirebaseDb();
+  if (!db || !ownerId) {
+    return readLocal<CattleListingRecord>(LOCAL_KEYS.cattleListings, fallback);
+  }
+  const path = 'cattleListings';
+  try {
+    const q = query(collection(db, path), limit(100));
+    const snap = await getDocs(q);
+    if (snap.empty) return fallback;
+    return snap.docs
+      .map((d) => ({ ...(d.data() as CattleListingRecord), id: d.id }))
+      .sort((a, b) => (b.createdAt > a.createdAt ? 1 : -1));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function createCattleListing(
+  ownerId: string | null,
+  listing: Omit<CattleListingRecord, 'id'>,
+  currentList: CattleListingRecord[]
+): Promise<CattleListingRecord> {
+  const sanitized = stripUndefinedFields({
+    ...listing,
+    title: listing.title.trim().slice(0, 200),
+    location: listing.location.trim().slice(0, 200),
+    sellerName: listing.sellerName.trim().slice(0, 120),
+    sellerPhone: listing.sellerPhone.trim().slice(0, 25),
+    ageMonths: Math.max(0, Math.min(480, Number(listing.ageMonths) || 0)),
+    weightKg: Math.max(1, Math.min(2000, Number(listing.weightKg) || 100)),
+    priceBdt: Math.max(1, Math.min(100000000, Number(listing.priceBdt) || 1000)),
+  });
+  const db = getFirebaseDb();
+  if (!db || !ownerId) {
+    const created: CattleListingRecord = { ...sanitized, id: `mkt_${Date.now()}` };
+    writeLocal(LOCAL_KEYS.cattleListings, [created, ...currentList]);
+    return created;
+  }
+  const path = 'cattleListings';
+  try {
+    const payload = stripUndefinedFields({ ...sanitized, ownerId });
+    const ref = await addDoc(collection(db, path), payload);
+    return { ...payload, id: ref.id };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function removeCattleListing(
+  ownerId: string | null,
+  id: string,
+  currentList: CattleListingRecord[]
+): Promise<void> {
+  const db = getFirebaseDb();
+  if (!db || !ownerId) {
+    writeLocal(LOCAL_KEYS.cattleListings, currentList.filter((item) => item.id !== id));
+    return;
+  }
+  const path = `cattleListings/${id}`;
+  try {
+    await deleteDoc(doc(db, 'cattleListings', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// ---------------- Amar Rakhal Job Applications ----------------
+
+export interface JobApplicationRecord {
+  id: string;
+  ownerId: string;
+  jobId: string;
+  jobTitle: string;
+  farmName: string;
+  salaryBdt: number;
+  status: 'applied';
+  appliedAt: string;
+}
+
+export async function listJobApplications(ownerId: string | null): Promise<JobApplicationRecord[]> {
+  const db = getFirebaseDb();
+  if (!db || !ownerId) {
+    return readLocal<JobApplicationRecord>(LOCAL_KEYS.jobApplications, []);
+  }
+  const path = 'jobApplications';
+  try {
+    const q = query(collection(db, path), where('ownerId', '==', ownerId), limit(100));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ ...(d.data() as JobApplicationRecord), id: d.id }))
+      .sort((a, b) => (b.appliedAt > a.appliedAt ? 1 : -1));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function createJobApplication(
+  ownerId: string | null,
+  app: Omit<JobApplicationRecord, 'id'>,
+  currentList: JobApplicationRecord[]
+): Promise<JobApplicationRecord> {
+  const sanitized = stripUndefinedFields({
+    ...app,
+    jobTitle: app.jobTitle.trim().slice(0, 200),
+    farmName: app.farmName.trim().slice(0, 120),
+    salaryBdt: Math.max(0, Math.min(1000000, Number(app.salaryBdt) || 0)),
+    status: 'applied' as const,
+  });
+  const db = getFirebaseDb();
+  if (!db || !ownerId) {
+    const created: JobApplicationRecord = { ...sanitized, id: `jobapp_${Date.now()}` };
+    writeLocal(LOCAL_KEYS.jobApplications, [created, ...currentList]);
+    return created;
+  }
+  const path = 'jobApplications';
+  try {
+    const payload = stripUndefinedFields({ ...sanitized, ownerId });
+    const ref = await addDoc(collection(db, path), payload);
+    return { ...payload, id: ref.id };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+// ---------------- Tele-Vet Appointments ----------------
+
+export interface VetAppointmentRecord {
+  id: string;
+  ownerId: string;
+  appointmentCode: string;
+  vetId: string;
+  vetName: string;
+  mode: 'video' | 'audio';
+  cattleTag: string;
+  symptoms: string;
+  scheduledDate: string;
+  feeBdt: number;
+  status: 'pending' | 'confirmed' | 'completed' | 'cancelled';
+  createdAt: string;
+}
+
+export async function listVetAppointments(ownerId: string | null): Promise<VetAppointmentRecord[]> {
+  const db = getFirebaseDb();
+  if (!db || !ownerId) {
+    return readLocal<VetAppointmentRecord>(LOCAL_KEYS.vetAppointments, []);
+  }
+  const path = 'vetAppointments';
+  try {
+    const q = query(collection(db, path), where('ownerId', '==', ownerId), limit(100));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ ...(d.data() as VetAppointmentRecord), id: d.id }))
+      .sort((a, b) => (b.createdAt > a.createdAt ? 1 : -1));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function createVetAppointment(
+  ownerId: string | null,
+  appt: Omit<VetAppointmentRecord, 'id'>,
+  currentList: VetAppointmentRecord[]
+): Promise<VetAppointmentRecord> {
+  const sanitized = stripUndefinedFields({
+    ...appt,
+    appointmentCode: appt.appointmentCode.trim().slice(0, 40),
+    vetName: appt.vetName.trim().slice(0, 120),
+    cattleTag: appt.cattleTag.trim().slice(0, 80),
+    symptoms: appt.symptoms.trim().slice(0, 1200),
+    feeBdt: Math.max(0, Math.min(100000, Number(appt.feeBdt) || 0)),
+  });
+  const db = getFirebaseDb();
+  if (!db || !ownerId) {
+    const created: VetAppointmentRecord = { ...sanitized, id: `vet_${Date.now()}` };
+    writeLocal(LOCAL_KEYS.vetAppointments, [created, ...currentList]);
+    return created;
+  }
+  const path = 'vetAppointments';
+  try {
+    const payload = stripUndefinedFields({ ...sanitized, ownerId });
+    const ref = await addDoc(collection(db, path), payload);
+    return { ...payload, id: ref.id };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+// ---------------- Admin Approvals & Notifications ----------------
+
+export interface AdminApprovalRecord {
+  id: string;
+  ownerId: string;
+  code: string;
+  type: 'listing' | 'vet' | 'supplier' | 'group_buy';
+  typeLabel: string;
+  title: string;
+  submittedBy: string;
+  date: string;
+  status: 'pending' | 'approved' | 'rejected';
+}
+
+export interface AdminNotificationRecord {
+  id: string;
+  ownerId: string;
+  title: string;
+  detail: string;
+  time: string;
+  read: boolean;
+  level: 'info' | 'warning' | 'success';
+  createdAt: string;
+}
+
+export async function listAdminApprovals(
+  ownerId: string | null,
+  fallback: AdminApprovalRecord[]
+): Promise<AdminApprovalRecord[]> {
+  const db = getFirebaseDb();
+  if (!db || !ownerId) {
+    return readLocal<AdminApprovalRecord>(LOCAL_KEYS.adminApprovals, fallback);
+  }
+  const path = 'adminApprovals';
+  try {
+    const q = query(collection(db, path), where('ownerId', '==', ownerId), limit(100));
+    const snap = await getDocs(q);
+    if (snap.empty) return fallback;
+    return snap.docs.map((d) => ({ ...(d.data() as AdminApprovalRecord), id: d.id }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function updateAdminApprovalStatus(
+  ownerId: string | null,
+  id: string,
+  status: 'approved' | 'rejected',
+  currentList: AdminApprovalRecord[]
+): Promise<AdminApprovalRecord[]> {
+  const nextList = currentList.map((a) => (a.id === id ? { ...a, status } : a));
+  const db = getFirebaseDb();
+  if (!db || !ownerId || id.startsWith('seed_')) {
+    writeLocal(LOCAL_KEYS.adminApprovals, nextList);
+    return nextList;
+  }
+  const path = `adminApprovals/${id}`;
+  try {
+    await updateDoc(doc(db, 'adminApprovals', id), { status });
+    return nextList;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function listAdminNotifications(
+  ownerId: string | null,
+  fallback: AdminNotificationRecord[]
+): Promise<AdminNotificationRecord[]> {
+  const db = getFirebaseDb();
+  if (!db || !ownerId) {
+    return readLocal<AdminNotificationRecord>(LOCAL_KEYS.adminNotifications, fallback);
+  }
+  const path = 'adminNotifications';
+  try {
+    const q = query(collection(db, path), where('ownerId', '==', ownerId), limit(50));
+    const snap = await getDocs(q);
+    if (snap.empty) return fallback;
+    return snap.docs
+      .map((d) => ({ ...(d.data() as AdminNotificationRecord), id: d.id }))
+      .sort((a, b) => (b.createdAt > a.createdAt ? 1 : -1));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function markAllAdminNotificationsRead(
+  ownerId: string | null,
+  currentList: AdminNotificationRecord[]
+): Promise<AdminNotificationRecord[]> {
+  const nextList = currentList.map((n) => ({ ...n, read: true }));
+  const db = getFirebaseDb();
+  if (!db || !ownerId) {
+    writeLocal(LOCAL_KEYS.adminNotifications, nextList);
+    return nextList;
+  }
+  try {
+    const updates = currentList
+      .filter((n) => !n.read && !n.id.startsWith('seed_'))
+      .map((n) => updateDoc(doc(db, 'adminNotifications', n.id), { read: true }));
+    await Promise.all(updates);
+    return nextList;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, 'adminNotifications');
   }
 }
 

@@ -1,8 +1,14 @@
 'use client';
 
-import { useState } from 'react';
-import type { VetAppointment, VetProfile } from '@ekhamari/shared';
+import { useEffect, useState } from 'react';
+import type { VetProfile } from '@ekhamari/shared';
 import { Stethoscope, Video, PhoneCall, Star, CalendarCheck, CheckCircle2 } from 'lucide-react';
+import { useAuth } from '@/lib/auth-context';
+import {
+  createVetAppointment,
+  listVetAppointments,
+  type VetAppointmentRecord,
+} from '@/lib/firestore-service';
 
 const VETS: VetProfile[] = [
   {
@@ -38,32 +44,51 @@ const VETS: VetProfile[] = [
 ];
 
 export default function TeleVetPage() {
+  const { user } = useAuth();
+  const ownerId = user?.uid ?? null;
   const [selectedVet, setSelectedVet] = useState<VetProfile>(VETS[0]);
   const [mode, setMode] = useState<'video' | 'audio'>('video');
   const [cattleTag, setCattleTag] = useState('');
   const [symptoms, setSymptoms] = useState('');
   const [scheduledDate, setScheduledDate] = useState('2027-01-01');
-  const [appointments, setAppointments] = useState<VetAppointment[]>([]);
+  const [appointments, setAppointments] = useState<VetAppointmentRecord[]>([]);
   const [notice, setNotice] = useState('');
 
-  function handleBook(e: React.FormEvent) {
+  useEffect(() => {
+    let active = true;
+    void listVetAppointments(ownerId).then((loaded) => {
+      if (active) setAppointments(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, [ownerId]);
+
+  async function handleBook(e: React.FormEvent) {
     e.preventDefault();
     if (!symptoms.trim()) return;
-    const appt: VetAppointment = {
-      id: `VET-${Date.now().toString().slice(-4)}`,
-      vetId: selectedVet.id,
-      vetName: selectedVet.name,
-      mode,
-      cattleTag: cattleTag.trim() || 'সাধারণ পরামর্শ',
-      symptoms: symptoms.trim(),
-      scheduledDate,
-      feeBdt: selectedVet.feeBdt,
-      status: 'confirmed',
-    };
+    const appointmentCode = `VET-${Date.now().toString().slice(-4)}`;
+    const appt = await createVetAppointment(
+      ownerId,
+      {
+        ownerId: ownerId ?? 'local',
+        appointmentCode,
+        vetId: selectedVet.id,
+        vetName: selectedVet.name,
+        mode,
+        cattleTag: cattleTag.trim() || 'সাধারণ পরামর্শ',
+        symptoms: symptoms.trim(),
+        scheduledDate,
+        feeBdt: selectedVet.feeBdt,
+        status: 'confirmed',
+        createdAt: new Date().toISOString().slice(0, 10),
+      },
+      appointments
+    );
     setAppointments([appt, ...appointments]);
     setCattleTag('');
     setSymptoms('');
-    setNotice(`${selectedVet.name}-এর সাথে ${mode === 'video' ? 'ভিডিও' : 'অডিও'} অ্যাপয়েন্টমেন্ট বুক হয়েছে (${appt.id})।`);
+    setNotice(`${selectedVet.name}-এর সাথে ${mode === 'video' ? 'ভিডিও' : 'অডিও'} অ্যাপয়েন্টমেন্ট বুক হয়েছে (${appt.appointmentCode})।`);
     setTimeout(() => setNotice(''), 5000);
   }
 
@@ -230,7 +255,7 @@ export default function TeleVetPage() {
             {appointments.map((a) => (
               <div key={a.id} className="py-2.5 flex items-center justify-between text-xs gap-2">
                 <div>
-                  <span className="font-mono font-bold text-sky-700 mr-2">{a.id}</span>
+                  <span className="font-mono font-bold text-sky-700 mr-2">{a.appointmentCode}</span>
                   <span className="font-semibold text-slate-800">{a.vetName}</span>
                   <span className="text-slate-500 ml-2">
                     ({a.mode === 'video' ? 'ভিডিও' : 'অডিও'}) • {a.scheduledDate} • {a.cattleTag}

@@ -1,8 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { JobPosting, RakhalProfile } from '@ekhamari/shared';
 import { Users, MapPin, Briefcase, CheckCircle2, Phone } from 'lucide-react';
+import { useAuth } from '@/lib/auth-context';
+import {
+  createJobApplication,
+  listJobApplications,
+  type JobApplicationRecord,
+} from '@/lib/firestore-service';
 
 const INITIAL_RAKHALS: RakhalProfile[] = [
   {
@@ -61,13 +67,42 @@ const INITIAL_JOBS: JobPosting[] = [
 ];
 
 export default function RakhalPage() {
+  const { user } = useAuth();
+  const ownerId = user?.uid ?? null;
   const [tab, setTab] = useState<'workers' | 'jobs'>('workers');
+  const [applications, setApplications] = useState<JobApplicationRecord[]>([]);
   const [appliedJobIds, setAppliedJobIds] = useState<string[]>([]);
   const [notice, setNotice] = useState('');
 
-  function applyJob(job: JobPosting) {
+  useEffect(() => {
+    let active = true;
+    void listJobApplications(ownerId).then((loaded) => {
+      if (!active) return;
+      setApplications(loaded);
+      setAppliedJobIds(loaded.map((a) => a.jobId));
+    });
+    return () => {
+      active = false;
+    };
+  }, [ownerId]);
+
+  async function applyJob(job: JobPosting) {
     if (appliedJobIds.includes(job.id)) return;
-    setAppliedJobIds([...appliedJobIds, job.id]);
+    const created = await createJobApplication(
+      ownerId,
+      {
+        ownerId: ownerId ?? 'local',
+        jobId: job.id,
+        jobTitle: job.title,
+        farmName: job.farmName,
+        salaryBdt: job.salaryBdt,
+        status: 'applied',
+        appliedAt: new Date().toISOString().slice(0, 10),
+      },
+      applications
+    );
+    setApplications((prev) => [created, ...prev]);
+    setAppliedJobIds((prev) => [...prev, job.id]);
     setNotice(`"${job.title}" পদে আপনার আবেদন সফলভাবে পাঠানো হয়েছে।`);
     setTimeout(() => setNotice(''), 4000);
   }

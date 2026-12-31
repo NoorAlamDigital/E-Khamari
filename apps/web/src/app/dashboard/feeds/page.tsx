@@ -6,6 +6,12 @@ import { ShoppingBag, Users, MapPin, CheckCircle2, Search } from 'lucide-react';
 import { GroupBuyCalculator } from '@/components/group-buy-calculator';
 import { InventoryStockPanel } from '@/components/inventory-stock-panel';
 import { useInventoryAlerts } from '@/lib/inventory-context';
+import { useAuth } from '@/lib/auth-context';
+import {
+  createGroupBuyBooking,
+  listGroupBuyBookings,
+  type GroupBuyBooking,
+} from '@/lib/firestore-service';
 
 const INITIAL_FEEDS: FeedProduct[] = [
   {
@@ -75,13 +81,38 @@ const CATEGORY_LABELS: Record<FeedCategory | 'all', string> = {
 };
 
 export default function FeedsPage() {
+  const { user } = useAuth();
+  const ownerId = user?.uid ?? null;
   const { restockMatchingName, restockMatchingBatch } = useInventoryAlerts();
   const [feeds, setFeeds] = useState<FeedProduct[]>(INITIAL_FEEDS);
+  const [bookings, setBookings] = useState<GroupBuyBooking[]>([]);
   const [category, setCategory] = useState<FeedCategory | 'all'>('all');
   const [search, setSearch] = useState('');
   const [joinedIds, setJoinedIds] = useState<Record<string, number>>({});
   const [notice, setNotice] = useState('');
   const noticeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void listGroupBuyBookings(ownerId).then((loaded) => {
+      if (!active) return;
+      setBookings(loaded);
+      const counts: Record<string, number> = {};
+      for (const b of loaded) {
+        counts[b.feedId] = (counts[b.feedId] ?? 0) + b.quantity;
+      }
+      setJoinedIds(counts);
+      setFeeds(
+        INITIAL_FEEDS.map((f) => ({
+          ...f,
+          joinedQty: f.joinedQty + (counts[f.id] ?? 0),
+        }))
+      );
+    });
+    return () => {
+      active = false;
+    };
+  }, [ownerId]);
 
   useEffect(() => {
     return () => {
@@ -116,6 +147,20 @@ export default function FeedsPage() {
     setJoinedIds((prev) => ({ ...prev, [id]: (prev[id] ?? 0) + qty }));
     const item = feeds.find((f) => f.id === id);
     if (item) {
+      void createGroupBuyBooking(
+        ownerId,
+        {
+          ownerId: ownerId ?? 'local',
+          feedId: item.id,
+          feedName: item.name,
+          unit: item.unit,
+          quantity: qty,
+          unitPriceBdt: item.groupBuyPriceBdt,
+          totalBdt: item.groupBuyPriceBdt * qty,
+          bookedAt: new Date().toISOString().slice(0, 10),
+        },
+        bookings
+      ).then((created) => setBookings((prev) => [created, ...prev]));
       void restockMatchingName('feed', item.name, qty).then((restocked) => {
         flashNotice(
           restocked
@@ -152,6 +197,25 @@ export default function FeedsPage() {
       return next;
     });
     const totalUnits = lines.reduce((sum, l) => sum + l.qty, 0);
+    for (const line of lines) {
+      const feed = feeds.find((f) => f.id === line.feedId);
+      if (feed && line.qty > 0) {
+        void createGroupBuyBooking(
+          ownerId,
+          {
+            ownerId: ownerId ?? 'local',
+            feedId: feed.id,
+            feedName: feed.name,
+            unit: feed.unit,
+            quantity: line.qty,
+            unitPriceBdt: feed.groupBuyPriceBdt,
+            totalBdt: feed.groupBuyPriceBdt * line.qty,
+            bookedAt: new Date().toISOString().slice(0, 10),
+          },
+          bookings
+        ).then((created) => setBookings((prev) => [created, ...prev]));
+      }
+    }
     void restockMatchingBatch('feed', batchEntries).then(({ matchedCount }) => {
       flashNotice(
         matchedCount > 0

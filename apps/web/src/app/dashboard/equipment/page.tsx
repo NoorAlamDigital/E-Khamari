@@ -5,6 +5,12 @@ import type { EquipmentCategory, EquipmentItem } from '@ekhamari/shared';
 import { Wrench, MapPin, ShieldCheck, Search, ShoppingCart, CheckCircle2 } from 'lucide-react';
 import { InventoryStockPanel } from '@/components/inventory-stock-panel';
 import { useInventoryAlerts } from '@/lib/inventory-context';
+import { useAuth } from '@/lib/auth-context';
+import {
+  createEquipmentOrder,
+  listEquipmentOrders,
+  type EquipmentOrderRecord,
+} from '@/lib/firestore-service';
 
 const INITIAL_EQUIPMENT: EquipmentItem[] = [
   {
@@ -71,12 +77,24 @@ interface OrderItem {
 }
 
 export default function EquipmentPage() {
+  const { user } = useAuth();
+  const ownerId = user?.uid ?? null;
   const { restockMatchingName } = useInventoryAlerts();
   const [category, setCategory] = useState<EquipmentCategory | 'all'>('all');
   const [search, setSearch] = useState('');
-  const [orders, setOrders] = useState<OrderItem[]>([]);
+  const [orders, setOrders] = useState<EquipmentOrderRecord[]>([]);
   const [notice, setNotice] = useState('');
   const noticeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void listEquipmentOrders(ownerId).then((loaded) => {
+      if (active) setOrders(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, [ownerId]);
 
   useEffect(() => {
     return () => {
@@ -103,15 +121,20 @@ export default function EquipmentPage() {
   });
 
   function placeOrder(item: EquipmentItem) {
-    setOrders((prev) => [
+    const orderCode = `ORD-${Date.now().toString().slice(-5)}`;
+    void createEquipmentOrder(
+      ownerId,
       {
-        id: `ORD-${Date.now().toString().slice(-5)}`,
+        ownerId: ownerId ?? 'local',
+        orderCode,
+        itemId: item.id,
         name: item.name,
         priceBdt: item.priceBdt,
+        status: 'pending',
         date: new Date().toISOString().slice(0, 10),
       },
-      ...prev,
-    ]);
+      orders
+    ).then((created) => setOrders((prev) => [created, ...prev]));
     void restockMatchingName('equipment', item.name, 1).then((restocked) => {
       flashNotice(
         restocked
@@ -225,7 +248,7 @@ export default function EquipmentPage() {
             {orders.map((o) => (
               <div key={o.id} className="py-2.5 flex items-center justify-between text-xs">
                 <div>
-                  <span className="font-mono font-bold text-teal-700 mr-2">{o.id}</span>
+                  <span className="font-mono font-bold text-teal-700 mr-2">{o.orderCode}</span>
                   <span className="font-semibold text-slate-800">{o.name}</span>
                   <span className="text-slate-500 ml-2">{o.date}</span>
                 </div>
