@@ -253,7 +253,7 @@ export default function TeleVetPage() {
           </h2>
           <div className="divide-y divide-slate-100">
             {appointments.map((a) => (
-              <div key={a.id} className="py-2.5 flex items-center justify-between text-xs gap-2">
+              <div key={a.id} className="py-2.5 flex flex-wrap items-center justify-between text-xs gap-2">
                 <div>
                   <span className="font-mono font-bold text-sky-700 mr-2">{a.appointmentCode}</span>
                   <span className="font-semibold text-slate-800">{a.vetName}</span>

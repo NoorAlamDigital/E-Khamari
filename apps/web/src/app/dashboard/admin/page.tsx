@@ -262,10 +262,7 @@ export default function AdminDashboardPage() {
           </div>
           <div className="divide-y divide-slate-100">
             {notifications.map((n) => (
-              <div
-                key={n.id}
-                className={`py-3 text-xs space-y-1 ${n.read ? 'opacity-65' : ''}`}
-              >
+              <div key={n.id} className={`py-3 text-xs space-y-1 min-w-0 ${n.read ? 'opacity-65' : ''}`}>
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-bold text-slate-900">{n.title}</p>
                   {!n.read && (

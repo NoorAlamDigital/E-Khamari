@@ -6,6 +6,8 @@ import { PwaInstallProvider } from '@/lib/pwa-install-context';
 import { PwaRegister } from '@/components/pwa-register';
 import { CookieAndInstallPrompts } from '@/components/cookie-install-prompts';
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://ekhamari.com';
+
 export const viewport: Viewport = {
   themeColor: '#059669',
   width: 'device-width',
@@ -13,9 +15,59 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'e-KHAMARI (স্মার্ট খামারি) | Smart Livestock & Farm Platform',
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: 'e-KHAMARI (স্মার্ট খামারি) | Smart Livestock & Farm Platform',
+    template: '%s | e-KHAMARI (স্মার্ট খামারি)',
+  },
   description:
-    'খামার ব্যবস্থাপনা, স্মার্ট রেশন ক্যালকুলেটর, টেলি-ভেট, ডিজিটাল গরুর হাট এবং পশুখাদ্য ও ইকুইপমেন্টস মার্কেটপ্লেস।',
+    'বাংলাদেশের আধুনিক খামার ব্যবস্থাপনা প্ল্যাটফর্ম — স্মার্ট রেশন ক্যালকুলেটর, পশুর QR প্রোফাইল, টেলি-ভেট চিকিৎসা, ডিজিটাল গরুর হাট, পশুখাদ্য যৌথ ক্রয় ও ইকুইপমেন্টস মার্কেটপ্লেস।',
+  keywords: [
+    'e-KHAMARI',
+    'স্মার্ট খামারি',
+    'খামার ব্যবস্থাপনা',
+    'রেশন ক্যালকুলেটর',
+    'ডিজিটাল গরুর হাট',
+    'টেলি-ভেট',
+    'আমার রাখাল',
+    'SFAS Agro Products',
+    'Bangladesh agritech',
+    'livestock management',
+    'dairy farm app',
+  ],
+  authors: [{ name: 'Noor Alam & Digital Intelligence Lab' }],
+  creator: 'SFAS Agro Products',
+  alternates: {
+    canonical: '/',
+  },
+  openGraph: {
+    type: 'website',
+    locale: 'bn_BD',
+    url: SITE_URL,
+    siteName: 'e-KHAMARI (স্মার্ট খামারি)',
+    title: 'e-KHAMARI (স্মার্ট খামারি) | Smart Livestock & Farm Platform',
+    description:
+      'পশুর ডিজিটাল প্রোফাইল, QR শনাক্তকরণ, স্মার্ট রেশন ক্যালকুলেটর, টেলি-ভেট, যৌথ খাদ্য ক্রয় ও ডিজিটাল গরুর হাট—সবকিছু এক প্ল্যাটফর্মে।',
+    images: [
+      {
+        url: '/pwa-512x512.png',
+        width: 512,
+        height: 512,
+        alt: 'e-KHAMARI Logo',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary',
+    title: 'e-KHAMARI (স্মার্ট খামারি)',
+    description:
+      'আধুনিক খামার ব্যবস্থাপনা, রেশন ক্যালকুলেটর, টেলি-ভেট ও ডিজিটাল গরুর হাট।',
+    images: ['/pwa-512x512.png'],
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',

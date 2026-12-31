@@ -66,9 +66,33 @@ const PORTALS = [
   },
 ];
 
+const STRUCTURED_DATA = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'e-KHAMARI (স্মার্ট খামারি)',
+  applicationCategory: 'BusinessApplication',
+  operatingSystem: 'Web, Android, iOS',
+  inLanguage: 'bn',
+  description:
+    'স্মার্ট খামার ব্যবস্থাপনা, রেশন ক্যালকুলেটর, টেলি-ভেট, ডিজিটাল গরুর হাট এবং পশুখাদ্য ও ইকুইপমেন্টস মার্কেটপ্লেস।',
+  offers: {
+    '@type': 'Offer',
+    price: '0',
+    priceCurrency: 'BDT',
+  },
+  publisher: {
+    '@type': 'Organization',
+    name: 'SFAS Agro Products',
+  },
+};
+
 export default function HomePage() {
   return (
     <div className="min-h-screen flex flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA) }}
+      />
       {/* Top Navbar */}
       <HomeHeader />
 
