@@ -17,6 +17,8 @@
     "dev:mobile": "npm run start --workspace=apps/mobile"
   },
   "dependencies": {
+    "html-to-image": "^2.3.105",
+    "jspdf": "^4.2.1",
     "qrcode.react": "^4.2.0",
     "recharts": "^3.11.3"
   },

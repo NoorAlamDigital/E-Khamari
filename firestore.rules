@@ -102,6 +102,82 @@ rules_version = '2';
 //   - description: string (required, 1-500 chars)
 //   - date: string (required, ISO 8601 or YYYY-MM-DD)
 //
+// Collection: smsLogs
+// Document ID: {logId}
+// Fields:
+//   - id: string (optional, 1-128 chars)
+//   - ownerId: string (required, immutable, matches auth.uid, 1-128 chars)
+//   - healthRecordId: string (required, 1-128 chars)
+//   - cattleId: string (required, 1-128 chars)
+//   - cattleTag: string (required, 1-60 chars)
+//   - cattleName: string (optional, 0-100 chars)
+//   - vaccineTitle: string (required, 1-200 chars)
+//   - dueDate: string (required, ISO 8601 or YYYY-MM-DD)
+//   - phoneNumber: string (required, 6-25 chars, phone pattern)
+//   - message: string (required, 1-600 chars)
+//   - sentAt: string (required, immutable, ISO 8601 or YYYY-MM-DD)
+//   - trigger: string (required, enum: auto_24h|manual_test)
+//   - status: string (required, enum: delivered_simulated)
+//
+// Collection: milkLogs
+// Document ID: {logId}
+// Fields:
+//   - id: string (optional, 1-128 chars)
+//   - ownerId: string (required, immutable, matches auth.uid, 1-128 chars)
+//   - cattleId: string (required, 1-128 chars)
+//   - cattleTag: string (required, 1-60 chars)
+//   - cattleName: string (optional, 0-100 chars)
+//   - date: string (required, ISO 8601 or YYYY-MM-DD)
+//   - morningLiters: number (required, 0-100)
+//   - eveningLiters: number (required, 0-100)
+//   - totalLiters: number (required, 0-200)
+//   - notes: string (optional, 0-300 chars)
+//
+// Collection: inventoryItems
+// Document ID: {itemId}
+// Fields:
+//   - id: string (optional, 1-128 chars)
+//   - ownerId: string (required, immutable, matches auth.uid, 1-128 chars)
+//   - type: string (required, enum: feed|equipment)
+//   - name: string (required, 1-140 chars)
+//   - category: string (required, 1-60 chars)
+//   - currentQty: number (required, 0-100000)
+//   - reorderLevel: number (required, 0-100000)
+//   - unit: string (required, 1-40 chars)
+//   - supplierName: string (optional, 0-120 chars)
+//   - alertDismissed: bool (optional)
+//   - lastRestockedAt: string (optional, ISO 8601 or YYYY-MM-DD)
+//   - updatedAt: string (required, ISO 8601 or YYYY-MM-DD)
+//
+// Collection: farmTasks
+// Document ID: {taskId}
+// Fields:
+//   - id: string (optional, 1-128 chars)
+//   - ownerId: string (required, immutable, matches auth.uid, 1-128 chars)
+//   - title: string (required, 1-140 chars)
+//   - category: string (required, enum: feeding|cleaning|milking|other)
+//   - timeSlot: string (required, enum: morning|afternoon|evening|anytime)
+//   - scheduledTime: string (optional, 0-10 chars)
+//   - assignedTo: string (optional, 0-80 chars)
+//   - notes: string (optional, 0-240 chars)
+//   - lastCompletedDate: string (optional, empty or ISO 8601 / YYYY-MM-DD)
+//   - completedAt: string (optional, empty or ISO 8601 / YYYY-MM-DD)
+//   - createdAt: string (required, immutable, ISO 8601 or YYYY-MM-DD)
+//
+// Collection: userFeedbacks
+// Document ID: {feedbackId}
+// Fields:
+//   - id: string (optional, 1-128 chars)
+//   - ownerId: string (required, immutable, matches auth.uid, 1-128 chars)
+//   - userName: string (optional, 0-100 chars)
+//   - contact: string (optional, 0-80 chars)
+//   - rating: int (required, 1-5)
+//   - category: string (required, enum: appreciation|issue|feature_request|upgrade)
+//   - message: string (required, 5-1200 chars)
+//   - pagePath: string (optional, 0-120 chars)
+//   - status: string (required, enum: submitted|reviewed|planned)
+//   - createdAt: string (required, immutable, ISO 8601 or YYYY-MM-DD)
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -367,6 +443,120 @@ service cloud.firestore {
              isValidDateOrIsoString(data.date);
     }
 
+    function isValidSmsLog(data) {
+      return hasOnlyAllowedFields([
+               'id', 'ownerId', 'healthRecordId', 'cattleId', 'cattleTag',
+               'cattleName', 'vaccineTitle', 'dueDate', 'phoneNumber',
+               'message', 'sentAt', 'trigger', 'status'
+             ]) &&
+             hasRequiredFields([
+               'ownerId', 'healthRecordId', 'cattleId', 'cattleTag',
+               'vaccineTitle', 'dueDate', 'phoneNumber', 'message',
+               'sentAt', 'trigger', 'status'
+             ]) &&
+             isValidOptionalStringField(data, 'id', 1, 128) &&
+             isValidString(data.ownerId, 1, 128) &&
+             isValidString(data.healthRecordId, 1, 128) &&
+             isValidString(data.cattleId, 1, 128) &&
+             isValidString(data.cattleTag, 1, 60) &&
+             isValidOptionalStringField(data, 'cattleName', 0, 100) &&
+             isValidString(data.vaccineTitle, 1, 200) &&
+             isValidDateOrIsoString(data.dueDate) &&
+             isValidString(data.phoneNumber, 6, 25) &&
+             data.phoneNumber.matches("^[0-9+\\-\\s()]{6,25}$") &&
+             isValidString(data.message, 1, 600) &&
+             isValidDateOrIsoString(data.sentAt) &&
+             data.trigger in ['auto_24h', 'manual_test'] &&
+             data.status in ['delivered_simulated'];
+    }
+
+    function isValidMilkLog(data) {
+      return hasOnlyAllowedFields([
+               'id', 'ownerId', 'cattleId', 'cattleTag', 'cattleName',
+               'date', 'morningLiters', 'eveningLiters', 'totalLiters', 'notes'
+             ]) &&
+             hasRequiredFields([
+               'ownerId', 'cattleId', 'cattleTag',
+               'date', 'morningLiters', 'eveningLiters', 'totalLiters'
+             ]) &&
+             isValidOptionalStringField(data, 'id', 1, 128) &&
+             isValidString(data.ownerId, 1, 128) &&
+             isValidString(data.cattleId, 1, 128) &&
+             isValidString(data.cattleTag, 1, 60) &&
+             isValidOptionalStringField(data, 'cattleName', 0, 100) &&
+             isValidDateOrIsoString(data.date) &&
+             data.morningLiters is number && data.morningLiters >= 0 && data.morningLiters <= 100 &&
+             data.eveningLiters is number && data.eveningLiters >= 0 && data.eveningLiters <= 100 &&
+             data.totalLiters is number && data.totalLiters >= 0 && data.totalLiters <= 200 &&
+             isValidOptionalStringField(data, 'notes', 0, 300);
+    }
+
+    function isValidInventoryItem(data) {
+      return hasOnlyAllowedFields([
+               'id', 'ownerId', 'type', 'name', 'category',
+               'currentQty', 'reorderLevel', 'unit', 'supplierName',
+               'alertDismissed', 'lastRestockedAt', 'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'ownerId', 'type', 'name', 'category',
+               'currentQty', 'reorderLevel', 'unit', 'updatedAt'
+             ]) &&
+             isValidOptionalStringField(data, 'id', 1, 128) &&
+             isValidString(data.ownerId, 1, 128) &&
+             data.type in ['feed', 'equipment'] &&
+             isValidString(data.name, 1, 140) &&
+             isValidString(data.category, 1, 60) &&
+             data.currentQty is number && data.currentQty >= 0 && data.currentQty <= 100000 &&
+             data.reorderLevel is number && data.reorderLevel >= 0 && data.reorderLevel <= 100000 &&
+             isValidString(data.unit, 1, 40) &&
+             isValidOptionalStringField(data, 'supplierName', 0, 120) &&
+             (!('alertDismissed' in data) || data.alertDismissed is bool) &&
+             (!('lastRestockedAt' in data) || isValidDateOrIsoString(data.lastRestockedAt)) &&
+             isValidDateOrIsoString(data.updatedAt);
+    }
+
+    function isValidFarmTask(data) {
+      return hasOnlyAllowedFields([
+               'id', 'ownerId', 'title', 'category', 'timeSlot',
+               'scheduledTime', 'assignedTo', 'notes',
+               'lastCompletedDate', 'completedAt', 'createdAt'
+             ]) &&
+             hasRequiredFields([
+               'ownerId', 'title', 'category', 'timeSlot', 'createdAt'
+             ]) &&
+             isValidOptionalStringField(data, 'id', 1, 128) &&
+             isValidString(data.ownerId, 1, 128) &&
+             isValidString(data.title, 1, 140) &&
+             data.category in ['feeding', 'cleaning', 'milking', 'other'] &&
+             data.timeSlot in ['morning', 'afternoon', 'evening', 'anytime'] &&
+             isValidOptionalStringField(data, 'scheduledTime', 0, 10) &&
+             isValidOptionalStringField(data, 'assignedTo', 0, 80) &&
+             isValidOptionalStringField(data, 'notes', 0, 240) &&
+             (!('lastCompletedDate' in data) || (data.lastCompletedDate is string && (data.lastCompletedDate == '' || isValidDateOrIsoString(data.lastCompletedDate)))) &&
+             (!('completedAt' in data) || (data.completedAt is string && (data.completedAt == '' || isValidDateOrIsoString(data.completedAt)))) &&
+             isValidDateOrIsoString(data.createdAt);
+    }
+
+    function isValidUserFeedback(data) {
+      return hasOnlyAllowedFields([
+               'id', 'ownerId', 'userName', 'contact', 'rating',
+               'category', 'message', 'pagePath', 'status', 'createdAt'
+             ]) &&
+             hasRequiredFields([
+               'ownerId', 'rating', 'category', 'message', 'status', 'createdAt'
+             ]) &&
+             isValidOptionalStringField(data, 'id', 1, 128) &&
+             isValidString(data.ownerId, 1, 128) &&
+             isValidOptionalStringField(data, 'userName', 0, 100) &&
+             isValidOptionalStringField(data, 'contact', 0, 80) &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             data.category in ['appreciation', 'issue', 'feature_request', 'upgrade'] &&
+             isValidString(data.message, 5, 1200) &&
+             isValidOptionalStringField(data, 'pagePath', 0, 120) &&
+             data.status in ['submitted', 'reviewed', 'planned'] &&
+             isValidDateOrIsoString(data.createdAt);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -455,6 +645,74 @@ service cloud.firestore {
                     areImmutableFieldsUnchanged(['ownerId']) &&
                     isValidLedgerEntry(request.resource.data);
       allow delete: if isValidId(entryId) && isOwnerByField();
+    }
+
+    // Simulated SMS Logs: owner-scoped via ownerId (contains farmer phone number PII).
+    match /smsLogs/{logId} {
+      allow get: if isValidId(logId) && isOwnerByField();
+      allow list: if isOwnerByField();
+      allow create: if isValidId(logId) &&
+                    isCreatingOwnDoc() &&
+                    isValidSmsLog(request.resource.data);
+      allow update: if isValidId(logId) &&
+                    isOwnerByField() &&
+                    areImmutableFieldsUnchanged(['ownerId', 'sentAt']) &&
+                    isValidSmsLog(request.resource.data);
+      allow delete: if isValidId(logId) && isOwnerByField();
+    }
+
+    // Daily Milk Production Logs: owner-scoped via ownerId.
+    match /milkLogs/{logId} {
+      allow get: if isValidId(logId) && isOwnerByField();
+      allow list: if isOwnerByField();
+      allow create: if isValidId(logId) &&
+                    isCreatingOwnDoc() &&
+                    isValidMilkLog(request.resource.data);
+      allow update: if isValidId(logId) &&
+                    isOwnerByField() &&
+                    areImmutableFieldsUnchanged(['ownerId']) &&
+                    isValidMilkLog(request.resource.data);
+      allow delete: if isValidId(logId) && isOwnerByField();
+    }
+
+    // Feed & Equipment Inventory Items: owner-scoped via ownerId for low-stock alerts.
+    match /inventoryItems/{itemId} {
+      allow get: if isValidId(itemId) && isOwnerByField();
+      allow list: if isOwnerByField();
+      allow create: if isValidId(itemId) &&
+                    isCreatingOwnDoc() &&
+                    isValidInventoryItem(request.resource.data);
+      allow update: if isValidId(itemId) &&
+                    isOwnerByField() &&
+                    areImmutableFieldsUnchanged(['ownerId']) &&
+                    isValidInventoryItem(request.resource.data);
+      allow delete: if isValidId(itemId) && isOwnerByField();
+    }
+
+    // Daily Farm Task Checklist Items: owner-scoped via ownerId.
+    match /farmTasks/{taskId} {
+      allow get: if isValidId(taskId) && isOwnerByField();
+      allow list: if isOwnerByField();
+      allow create: if isValidId(taskId) &&
+                    isCreatingOwnDoc() &&
+                    isValidFarmTask(request.resource.data);
+      allow update: if isValidId(taskId) &&
+                    isOwnerByField() &&
+                    areImmutableFieldsUnchanged(['ownerId', 'createdAt']) &&
+                    isValidFarmTask(request.resource.data);
+      allow delete: if isValidId(taskId) && isOwnerByField();
+    }
+
+    // Farmer Reviews & Upgrade Feedback: owner-scoped via ownerId.
+    match /userFeedbacks/{feedbackId} {
+      allow get: if isValidId(feedbackId) && isOwnerByField();
+      allow list: if isOwnerByField();
+      allow create: if isValidId(feedbackId) &&
+                    isCreatingOwnDoc() &&
+                    isValidUserFeedback(request.resource.data) &&
+                    request.resource.data.status == 'submitted';
+      allow update: if false;
+      allow delete: if isValidId(feedbackId) && isOwnerByField();
     }
 
     // Default deny all other collections and paths.

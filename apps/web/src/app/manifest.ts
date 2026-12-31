@@ -2,23 +2,31 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    id: '/',
     name: 'e-KHAMARI (স্মার্ট খামারি)',
     short_name: 'e-KHAMARI',
     description:
-      'স্মার্ট খামার ব্যবস্থাপনা, রেশন ক্যালকুলেটর, টেলি-ভেট, ডিজিটাল গরুর হাট এবং পশুখাদ্য ও ইকুইপমেন্টস মার্কেটপ্লেস।',
-    start_url: '/dashboard',
+      'খামার ব্যবস্থাপনা, স্মার্ট রেশন ক্যালকুলেটর, টেলি-ভেট, ডিজিটাল গরুর হাট এবং পশুখাদ্য ও ইকুইপমেন্টস মার্কেটপ্লেস।',
+    start_url: '/',
+    scope: '/',
     display: 'standalone',
-    background_color: '#f8fafc',
+    background_color: '#ffffff',
     theme_color: '#059669',
     icons: [
       {
-        src: '/icon-192.png',
+        src: '/pwa-192x192.png',
         sizes: '192x192',
         type: 'image/png',
         purpose: 'any',
       },
       {
-        src: '/icon-512.png',
+        src: '/pwa-512x512.png',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'any',
+      },
+      {
+        src: '/pwa-maskable-512x512.png',
         sizes: '512x512',
         type: 'image/png',
         purpose: 'maskable',

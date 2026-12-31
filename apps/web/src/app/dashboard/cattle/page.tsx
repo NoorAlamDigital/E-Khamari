@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CattleBreed, CattleProfile, HealthRecord } from '@ekhamari/shared';
 import {
   QrCode,
@@ -18,17 +18,59 @@ import {
   FileCheck2,
   ShieldCheck,
   Sprout,
+  MessageSquareText,
+  CalendarDays,
+  List,
+  Droplets,
+  Download,
+  Loader2,
+  Camera,
+  IdCard,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useAuth } from '@/lib/auth-context';
+import { SmsReminderPanel } from '@/components/sms-reminder-panel';
+import { VaccinationCalendar } from '@/components/vaccination-calendar';
+import {
+  buildInitialMilkLogs,
+  MilkProductionSection,
+} from '@/components/milk-production-section';
+import {
+  CattlePhotoGalleryModal,
+  CattlePhotoUploader,
+} from '@/components/cattle-photo-gallery';
+import { CattleIdCardModal } from '@/components/cattle-id-card-modal';
+import {
+  deleteCloudPhotoIfOwned,
+  deleteLocalPhotoRecord,
+  deleteLocalPhotosForCattle,
+  listAllLocalPhotos,
+  MAX_PHOTOS_PER_CATTLE,
+  setLocalPhotoCoverOrder,
+  uploadCattlePhotoWithFallback,
+  type DraftPhotoItem,
+  type GalleryPhotoView,
+  type LocalPhotoRecord,
+} from '@/lib/photo-gallery-store';
 import {
   createCattle,
   createHealthRecord,
+  createSmsLog,
   listCattle,
   listHealthRecords,
+  listMilkLogs,
+  listSmsLogs,
+  readSmsSettings,
   removeCattle,
   removeHealthRecord,
+  removeSmsLog,
+  SMS_DEFAULT_DEMO_PHONE,
+  SMS_PHONE_REGEX,
+  updateCattle,
   updateHealthRecord,
+  writeSmsSettings,
+  type MilkProductionLog,
+  type SmsAlertLog,
 } from '@/lib/firestore-service';
 
 const INITIAL_CATTLE: CattleProfile[] = [
@@ -141,12 +183,40 @@ const INITIAL_HEALTH_RECORDS: HealthRecord[] = [
   },
 ];
 
+function buildInitialHealthRecords(todayStr: string): HealthRecord[] {
+  return [
+    ...INITIAL_HEALTH_RECORDS,
+    {
+      id: 'h4',
+      cattleId: 'c2',
+      farmId: 'f1',
+      ownerId: 'u1',
+      type: 'vaccine',
+      title: 'গলাফুলা (HS) টিকা',
+      date: addDaysToDate(todayStr, -179),
+      nextDueDate: addDaysToDate(todayStr, 1),
+      vetName: 'ডা. মাহফুজুর রহমান',
+      notes: 'আগামীকাল নির্ধারিত — ২৪ ঘণ্টার SMS রিমাইন্ডার সক্রিয়।',
+    },
+  ];
+}
+
 function getTodayDateStr(): string {
   const now = new Date();
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+function addDaysToDate(dateStr: string, days: number): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  if (!y || !m || !d) return dateStr;
+  const dt = new Date(y, m - 1, d + days);
+  const yy = dt.getFullYear();
+  const mm = String(dt.getMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
 }
 
 function addMonthsToDate(dateStr: string, months: number): string {
@@ -172,8 +242,25 @@ function inferIntervalMonths(title: string): number {
   return matched ? matched.intervalMonths : 6;
 }
 
+function buildSmsAlertMessage(
+  cattleTag: string,
+  cattleName: string | undefined,
+  vaccineTitle: string,
+  dueDate: string,
+  daysRemaining: number | null
+): string {
+  const label = cattleName ? `${cattleTag} (${cattleName})` : cattleTag;
+  const timing =
+    daysRemaining === 1
+      ? 'আগামীকাল (২৪ ঘণ্টা বাকি)'
+      : daysRemaining === 0
+      ? 'আজই নির্ধারিত'
+      : `নির্ধারিত তারিখ ${dueDate}`;
+  return `e-KHAMARI টিকা সতর্কতা: আপনার গরু ${label}-এর "${vaccineTitle}" ${timing} (${dueDate})। সময়মতো টিকা দিতে নিকটস্থ পশুচিকিৎসকের সাথে যোগাযোগ করুন।`;
+}
+
 export default function CattlePage() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const ownerId = user?.uid ?? null;
   const [cattleList, setCattleList] = useState<CattleProfile[]>([]);
   const [healthRecords, setHealthRecords] = useState<HealthRecord[]>([]);
@@ -185,6 +272,16 @@ export default function CattlePage() {
   const [tagNumber, setTagNumber] = useState('');
   const [weightKg, setWeightKg] = useState(350);
   const [breed, setBreed] = useState<CattleBreed>('crossbred');
+  const [draftPhotos, setDraftPhotos] = useState<DraftPhotoItem[]>([]);
+
+  // Cattle photo gallery state
+  const [localPhotos, setLocalPhotos] = useState<LocalPhotoRecord[]>([]);
+  const [localPhotoUrls, setLocalPhotoUrls] = useState<Record<string, string>>({});
+  const [galleryCattleId, setGalleryCattleId] = useState<string | null>(null);
+  const [idCardCattleId, setIdCardCattleId] = useState<string | null>(null);
+  const [galleryUploading, setGalleryUploading] = useState(false);
+  const [galleryNotice, setGalleryNotice] = useState('');
+  const [formNotice, setFormNotice] = useState('');
 
   // Vaccination schedule form state
   const todayStr = getTodayDateStr();
@@ -198,6 +295,7 @@ export default function CattlePage() {
   const [savingVaccine, setSavingVaccine] = useState(false);
 
   // Schedule filters & feedback
+  const [scheduleViewMode, setScheduleViewMode] = useState<'list' | 'calendar'>('list');
   const [scheduleFilter, setScheduleFilter] = useState<'all' | 'reminders'>('all');
   const [cattleFilter, setCattleFilter] = useState<string>('all');
   const [tagSearch, setTagSearch] = useState('');
@@ -205,18 +303,51 @@ export default function CattlePage() {
   const [vaccineNotice, setVaccineNotice] = useState('');
   const [certificateCattleId, setCertificateCattleId] = useState<string | null>(null);
   const [verifiedViaQr, setVerifiedViaQr] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState('');
+  const certificateRef = useRef<HTMLDivElement | null>(null);
+
+  // Simulated 24-hour SMS reminder state
+  const [smsLogs, setSmsLogs] = useState<SmsAlertLog[]>([]);
+  const [smsLogsLoaded, setSmsLogsLoaded] = useState(false);
+  const [smsEnabled, setSmsEnabled] = useState(true);
+  const [smsPhone, setSmsPhone] = useState(SMS_DEFAULT_DEMO_PHONE);
+  const [smsSendingId, setSmsSendingId] = useState<string | null>(null);
+  const [smsStatusMessage, setSmsStatusMessage] = useState('');
+  const [activeSmsPreview, setActiveSmsPreview] = useState<SmsAlertLog | null>(null);
+  const autoSentKeysRef = useRef<Set<string>>(new Set());
+
+  // Daily milk production trend state
+  const [milkLogs, setMilkLogs] = useState<MilkProductionLog[]>([]);
+  const [milkCattleFilter, setMilkCattleFilter] = useState<string>('all');
+
+  useEffect(() => {
+    const saved = readSmsSettings(profile?.phone ?? '');
+    setSmsEnabled(saved.enabled);
+    setSmsPhone(saved.phoneNumber);
+  }, [profile?.phone]);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setSmsLogsLoaded(false);
+    const localInitialHealth = ownerId ? [] : buildInitialHealthRecords(todayStr);
+    const localInitialMilk = ownerId ? [] : buildInitialMilkLogs(todayStr);
     Promise.all([
       listCattle(ownerId, ownerId ? [] : INITIAL_CATTLE),
-      listHealthRecords(ownerId, ownerId ? [] : INITIAL_HEALTH_RECORDS),
+      listHealthRecords(ownerId, localInitialHealth),
+      listSmsLogs(ownerId),
+      listMilkLogs(ownerId, localInitialMilk),
+      listAllLocalPhotos(),
     ])
-      .then(([cattle, records]) => {
+      .then(([cattle, records, logs, milk, storedLocalPhotos]) => {
         if (!active) return;
         setCattleList(cattle);
         setHealthRecords(records);
+        setSmsLogs(logs);
+        setMilkLogs(milk);
+        setLocalPhotos(storedLocalPhotos);
+        setSmsLogsLoaded(true);
         if (cattle.length > 0) {
           setSelectedCattleId((prev) => prev || cattle[0].id);
         }
@@ -242,7 +373,20 @@ export default function CattlePage() {
     return () => {
       active = false;
     };
-  }, [ownerId]);
+  }, [ownerId, todayStr]);
+
+  useEffect(() => {
+    const nextMap: Record<string, string> = {};
+    for (const rec of localPhotos) {
+      nextMap[rec.id] = URL.createObjectURL(rec.blob);
+    }
+    setLocalPhotoUrls(nextMap);
+    return () => {
+      for (const url of Object.values(nextMap)) {
+        URL.revokeObjectURL(url);
+      }
+    };
+  }, [localPhotos]);
 
   useEffect(() => {
     if (!certificateCattleId) return;
@@ -294,6 +438,114 @@ export default function CattlePage() {
 
   const overdueCount = reminderItems.filter((i) => i.urgency === 'overdue').length;
   const dueSoonCount = reminderItems.filter((i) => i.urgency === 'due_soon').length;
+
+  const dueIn24hItems = useMemo(
+    () =>
+      enrichedSchedules.filter(
+        (item) => item.daysRemaining === 1 || item.daysRemaining === 0
+      ),
+    [enrichedSchedules]
+  );
+
+  const smsSentKeySet = useMemo(() => {
+    const set = new Set<string>();
+    for (const log of smsLogs) {
+      set.add(`${log.healthRecordId}__${log.dueDate}`);
+    }
+    return set;
+  }, [smsLogs]);
+
+  const dispatchSmsLog = useCallback(
+    async (
+      params: {
+        record: HealthRecord;
+        cattle?: CattleProfile;
+        daysRemaining: number | null;
+        trigger: 'auto_24h' | 'manual_test';
+      },
+      currentLogs: SmsAlertLog[]
+    ): Promise<SmsAlertLog | null> => {
+      const targetPhone = smsPhone.trim();
+      if (!SMS_PHONE_REGEX.test(targetPhone)) return null;
+      const dueDate = params.record.nextDueDate ?? todayStr;
+      const cattleTag = params.cattle?.tagNumber ?? 'TAG-DEMO';
+      const cattleName = params.cattle?.name;
+      const message = buildSmsAlertMessage(
+        cattleTag,
+        cattleName,
+        params.record.title,
+        dueDate,
+        params.daysRemaining
+      );
+      const created = await createSmsLog(
+        ownerId,
+        {
+          ownerId: ownerId ?? 'local',
+          healthRecordId: params.record.id,
+          cattleId: params.record.cattleId,
+          cattleTag,
+          ...(cattleName ? { cattleName } : {}),
+          vaccineTitle: params.record.title,
+          dueDate,
+          phoneNumber: targetPhone,
+          message,
+          sentAt: new Date().toISOString(),
+          trigger: params.trigger,
+          status: 'delivered_simulated',
+        },
+        currentLogs
+      );
+      return created;
+    },
+    [ownerId, smsPhone, todayStr]
+  );
+
+  // Automatic 24-hour SMS alert detection (fires once per healthRecordId + dueDate)
+  useEffect(() => {
+    if (loading || !smsLogsLoaded || !smsEnabled) return;
+    if (!SMS_PHONE_REGEX.test(smsPhone.trim())) return;
+
+    const candidates = dueIn24hItems.filter((item) => {
+      if (item.daysRemaining !== 1 || !item.record.nextDueDate) return false;
+      const key = `${item.record.id}__${item.record.nextDueDate}`;
+      return !smsSentKeySet.has(key) && !autoSentKeysRef.current.has(key);
+    });
+    if (candidates.length === 0) return;
+
+    let cancelled = false;
+    (async () => {
+      let runningLogs = smsLogs;
+      const newlyCreated: SmsAlertLog[] = [];
+      for (const item of candidates) {
+        const key = `${item.record.id}__${item.record.nextDueDate}`;
+        autoSentKeysRef.current.add(key);
+        const created = await dispatchSmsLog(
+          {
+            record: item.record,
+            cattle: item.cattle,
+            daysRemaining: item.daysRemaining,
+            trigger: 'auto_24h',
+          },
+          runningLogs
+        );
+        if (created) {
+          runningLogs = [created, ...runningLogs];
+          newlyCreated.push(created);
+        }
+      }
+      if (!cancelled && newlyCreated.length > 0) {
+        setSmsLogs(runningLogs);
+        setActiveSmsPreview(newlyCreated[0]);
+        setSmsStatusMessage(
+          `আগামীকালের টিকার জন্য ${newlyCreated.length}টি স্বয়ংক্রিয় সিমুলেটেড SMS পাঠানো হয়েছে (${smsPhone.trim()})।`
+        );
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, smsLogsLoaded, smsEnabled, smsPhone, dueIn24hItems, smsSentKeySet, smsLogs, dispatchSmsLog]);
 
   const visibleSchedules = useMemo(() => {
     const query = tagSearch.trim().toLowerCase();
@@ -347,13 +599,114 @@ export default function CattlePage() {
     }
   }
 
+  function getPhotosForCattle(cattle: CattleProfile): GalleryPhotoView[] {
+    const cloudViews: GalleryPhotoView[] = (cattle.photoUrls ?? []).map((url, idx) => ({
+      id: `cloud_${cattle.id}_${idx}_${url}`,
+      src: url,
+      rawUrl: url,
+      source: 'cloud',
+      name: `ছবি ${idx + 1}`,
+    }));
+    const localViews: GalleryPhotoView[] = localPhotos
+      .filter((p) => p.cattleId === cattle.id && Boolean(localPhotoUrls[p.id]))
+      .sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt))
+      .map((p) => ({
+        id: p.id,
+        src: localPhotoUrls[p.id],
+        source: 'local',
+        name: p.name,
+        sizeBytes: p.sizeBytes,
+        createdAt: p.createdAt,
+      }));
+    return [...cloudViews, ...localViews];
+  }
+
+  async function persistDraftPhotosForCattle(
+    targetCattle: CattleProfile,
+    drafts: DraftPhotoItem[],
+    currentCattleList: CattleProfile[]
+  ): Promise<{ updatedList: CattleProfile[]; usedFallback: boolean; addedCount: number }> {
+    const existingCloud = [...(targetCattle.photoUrls ?? [])];
+    const existingLocal = localPhotos.filter((p) => p.cattleId === targetCattle.id);
+    const remaining = Math.max(
+      0,
+      MAX_PHOTOS_PER_CATTLE - existingCloud.length - existingLocal.length
+    );
+    const toProcess = drafts.slice(0, remaining);
+    if (toProcess.length === 0) {
+      return { updatedList: currentCattleList, usedFallback: false, addedCount: 0 };
+    }
+
+    const newCloudUrls: string[] = [];
+    const newLocalRecords: LocalPhotoRecord[] = [];
+    let usedFallback = false;
+    let nextOrder =
+      existingLocal.length > 0
+        ? Math.max(...existingLocal.map((p) => p.order)) + 1
+        : 0;
+
+    for (const draft of toProcess) {
+      if (draft.source === 'url' && draft.remoteUrl) {
+        newCloudUrls.push(draft.remoteUrl);
+        continue;
+      }
+      if (draft.source === 'file' && (draft.compressedBlob || draft.file)) {
+        const result = await uploadCattlePhotoWithFallback({
+          ownerId,
+          cattleId: targetCattle.id,
+          blob: draft.compressedBlob ?? draft.file!,
+          fileName: draft.name,
+          order: nextOrder,
+        });
+        if (result.cloudUrl) {
+          newCloudUrls.push(result.cloudUrl);
+        } else if (result.localRecord) {
+          newLocalRecords.push(result.localRecord);
+          nextOrder += 1;
+        }
+        if (result.usedFallback) {
+          usedFallback = true;
+        }
+      }
+    }
+
+    let nextCattleList = currentCattleList;
+    if (newCloudUrls.length > 0) {
+      const mergedUrls = [...existingCloud, ...newCloudUrls].slice(0, MAX_PHOTOS_PER_CATTLE);
+      nextCattleList = await updateCattle(
+        ownerId,
+        targetCattle.id,
+        { photoUrls: mergedUrls, updatedAt: getTodayDateStr() },
+        currentCattleList
+      );
+      setCattleList(nextCattleList);
+    }
+
+    if (newLocalRecords.length > 0) {
+      setLocalPhotos((prev) => [...prev, ...newLocalRecords]);
+    }
+
+    return {
+      updatedList: nextCattleList,
+      usedFallback,
+      addedCount: newCloudUrls.length + newLocalRecords.length,
+    };
+  }
+
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
     if (!tagNumber.trim()) return;
     setSaving(true);
+    setFormNotice('');
     try {
       const nextIdx = cattleList.length + 1;
       const now = getTodayDateStr();
+      const initialRemoteUrls = draftPhotos
+        .filter((p) => p.source === 'url' && p.remoteUrl)
+        .map((p) => p.remoteUrl!)
+        .slice(0, MAX_PHOTOS_PER_CATTLE);
+      const fileDrafts = draftPhotos.filter((p) => p.source === 'file');
+
       const created = await createCattle(
         ownerId,
         {
@@ -369,14 +722,37 @@ export default function CattlePage() {
           weightKg,
           dailyMilkLiters: 8,
           healthStatus: 'healthy',
-          photoUrls: [],
+          photoUrls: initialRemoteUrls,
           createdAt: now,
           updatedAt: now,
         },
         cattleList
       );
-      const updated = [created, ...cattleList];
+
+      let updated = [created, ...cattleList];
       setCattleList(updated);
+
+      if (fileDrafts.length > 0) {
+        const res = await persistDraftPhotosForCattle(created, fileDrafts, updated);
+        updated = res.updatedList;
+        if (res.usedFallback) {
+          setFormNotice(
+            `${created.tagNumber} প্রোফাইল ও ${res.addedCount}টি ছবি এই ব্রাউজারের গ্যালারিতে সংরক্ষিত হয়েছে (ক্লাউড সিঙ্কের জন্য Firebase Storage সক্রিয় করুন)।`
+          );
+        } else if (res.addedCount > 0) {
+          setFormNotice(
+            `${created.tagNumber} প্রোফাইল এবং ${res.addedCount}টি ছবি সফলভাবে সংরক্ষণ করা হয়েছে।`
+          );
+        }
+        window.setTimeout(() => setFormNotice(''), 6000);
+      }
+
+      for (const draft of draftPhotos) {
+        if (draft.source === 'file') {
+          URL.revokeObjectURL(draft.previewUrl);
+        }
+      }
+      setDraftPhotos([]);
       setSelectedCattleId((prev) => prev || created.id);
       setName('');
       setTagNumber('');
@@ -385,7 +761,99 @@ export default function CattlePage() {
     }
   }
 
+  async function handleGalleryAddPhotos(drafts: DraftPhotoItem[]) {
+    if (!galleryCattle) return;
+    setGalleryUploading(true);
+    setGalleryNotice('');
+    try {
+      const res = await persistDraftPhotosForCattle(galleryCattle, drafts, cattleList);
+      if (res.usedFallback) {
+        setGalleryNotice(
+          `${res.addedCount}টি ছবি এই ব্রাউজারের গ্যালারিতে সংরক্ষিত হয়েছে (ক্লাউড সিঙ্কের জন্য Firebase Storage সক্রিয় করুন)।`
+        );
+      } else if (res.addedCount > 0) {
+        setGalleryNotice(`${res.addedCount}টি নতুন ছবি গ্যালারিতে যুক্ত হয়েছে।`);
+      }
+    } finally {
+      setGalleryUploading(false);
+    }
+  }
+
+  async function handleGallerySetCover(photo: GalleryPhotoView) {
+    if (!galleryCattle) return;
+    setGalleryUploading(true);
+    setGalleryNotice('');
+    try {
+      if (photo.source === 'cloud' && photo.rawUrl) {
+        const existing = galleryCattle.photoUrls ?? [];
+        const reordered = [photo.rawUrl, ...existing.filter((u) => u !== photo.rawUrl)];
+        const nextList = await updateCattle(
+          ownerId,
+          galleryCattle.id,
+          { photoUrls: reordered, updatedAt: getTodayDateStr() },
+          cattleList
+        );
+        setCattleList(nextList);
+        setGalleryNotice('কভার ছবি হালনাগাদ করা হয়েছে।');
+      } else {
+        const updatedLocal = await setLocalPhotoCoverOrder(galleryCattle.id, photo.id);
+        setLocalPhotos((prev) => [
+          ...prev.filter((p) => p.cattleId !== galleryCattle.id),
+          ...updatedLocal,
+        ]);
+        setGalleryNotice(
+          (galleryCattle.photoUrls?.length ?? 0) > 0
+            ? 'ব্রাউজার গ্যালারিতে ছবিটি প্রথমে রাখা হয়েছে।'
+            : 'কভার ছবি হালনাগাদ করা হয়েছে।'
+        );
+      }
+    } finally {
+      setGalleryUploading(false);
+    }
+  }
+
+  async function handleGalleryDeletePhoto(photo: GalleryPhotoView) {
+    if (!galleryCattle) return;
+    setGalleryUploading(true);
+    setGalleryNotice('');
+    try {
+      if (photo.source === 'cloud' && photo.rawUrl) {
+        const nextUrls = (galleryCattle.photoUrls ?? []).filter((u) => u !== photo.rawUrl);
+        const nextList = await updateCattle(
+          ownerId,
+          galleryCattle.id,
+          { photoUrls: nextUrls, updatedAt: getTodayDateStr() },
+          cattleList
+        );
+        setCattleList(nextList);
+        await deleteCloudPhotoIfOwned(photo.rawUrl);
+        setGalleryNotice('ছবিটি মুছে ফেলা হয়েছে।');
+      } else {
+        await deleteLocalPhotoRecord(photo.id);
+        setLocalPhotos((prev) => prev.filter((p) => p.id !== photo.id));
+        setGalleryNotice('ছবিটি গ্যালারি থেকে মুছে ফেলা হয়েছে।');
+      }
+    } finally {
+      setGalleryUploading(false);
+    }
+  }
+
   async function handleDelete(id: string) {
+    const target = cattleMap.get(id);
+    if (target?.photoUrls?.length) {
+      for (const url of target.photoUrls) {
+        void deleteCloudPhotoIfOwned(url);
+      }
+    }
+    await deleteLocalPhotosForCattle(id);
+    setLocalPhotos((prev) => prev.filter((p) => p.cattleId !== id));
+    if (galleryCattleId === id) {
+      setGalleryCattleId(null);
+    }
+    if (idCardCattleId === id) {
+      setIdCardCattleId(null);
+    }
+
     await removeCattle(ownerId, id, cattleList);
     const nextCattle = cattleList.filter((c) => c.id !== id);
     setCattleList(nextCattle);
@@ -478,10 +946,253 @@ export default function CattlePage() {
     }
   }
 
+  function jumpToCattleMilkChart(cattleId: string) {
+    setMilkCattleFilter(cattleId);
+    const el = document.getElementById('milk-production');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
   function openCertificateModal(cattleId: string, fromQr = false) {
     setCertificateCattleId(cattleId);
     setVerifiedViaQr(fromQr);
+    setPdfError('');
   }
+
+  async function handleDownloadCertificatePdf() {
+    const node = certificateRef.current;
+    if (!node || !certificateCattle) return;
+
+    setDownloadingPdf(true);
+    setPdfError('');
+    try {
+      const [{ toPng }, { jsPDF }] = await Promise.all([
+        import('html-to-image'),
+        import('jspdf'),
+      ]);
+
+      const dataUrl = await toPng(node, {
+        cacheBust: true,
+        pixelRatio: 2,
+        backgroundColor: '#ffffff',
+      });
+
+      const img = new Image();
+      img.src = dataUrl;
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error('ছবি লোড করা যায়নি।'));
+      });
+
+      const pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4',
+      });
+
+      const marginMm = 10;
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const usableWidth = pageWidth - marginMm * 2;
+      const usableHeight = pageHeight - marginMm * 2;
+      const imgHeightMm = (img.height * usableWidth) / img.width;
+
+      let heightLeft = imgHeightMm;
+      let positionY = marginMm;
+
+      pdf.addImage(dataUrl, 'PNG', marginMm, positionY, usableWidth, imgHeightMm);
+      heightLeft -= usableHeight;
+
+      while (heightLeft > 0) {
+        positionY = heightLeft - imgHeightMm + marginMm;
+        pdf.addPage();
+        pdf.addImage(dataUrl, 'PNG', marginMm, positionY, usableWidth, imgHeightMm);
+        heightLeft -= usableHeight;
+      }
+
+      const safeTag = certificateCattle.tagNumber
+        .toLowerCase()
+        .replace(/[^a-z0-9-_]+/g, '-');
+      pdf.save(`ekhamari-vaccination-certificate-${safeTag || 'cattle'}.pdf`);
+    } catch {
+      setPdfError('PDF তৈরি করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন বা প্রিন্ট অপশন ব্যবহার করুন।');
+    } finally {
+      setDownloadingPdf(false);
+    }
+  }
+
+  function handleToggleSmsEnabled(next: boolean) {
+    setSmsEnabled(next);
+    writeSmsSettings({ enabled: next, phoneNumber: smsPhone.trim(), leadHours: 24 });
+    setSmsStatusMessage(
+      next
+        ? 'স্বয়ংক্রিয় ২৪ ঘণ্টার SMS রিমাইন্ডার চালু করা হয়েছে।'
+        : 'স্বয়ংক্রিয় ২৪ ঘণ্টার SMS রিমাইন্ডার বন্ধ করা হয়েছে।'
+    );
+  }
+
+  function handleSmsPhoneChange(next: string) {
+    setSmsPhone(next);
+    writeSmsSettings({ enabled: smsEnabled, phoneNumber: next.trim(), leadHours: 24 });
+  }
+
+  async function handleRun24hCheck() {
+    if (!SMS_PHONE_REGEX.test(smsPhone.trim())) return;
+    setSmsSendingId('batch');
+    try {
+      const tomorrowItems = dueIn24hItems.filter((i) => i.daysRemaining === 1 && i.record.nextDueDate);
+      if (tomorrowItems.length === 0) {
+        setSmsStatusMessage(
+          'আগামীকাল (২৪ ঘণ্টা পর) কোনো টিকার নির্ধারিত তারিখ পাওয়া যায়নি। চাইলে "ডেমো SMS পাঠান" ব্যবহার করুন।'
+        );
+        return;
+      }
+      let runningLogs = smsLogs;
+      const createdList: SmsAlertLog[] = [];
+      for (const item of tomorrowItems) {
+        const key = `${item.record.id}__${item.record.nextDueDate}`;
+        if (smsSentKeySet.has(key)) continue;
+        autoSentKeysRef.current.add(key);
+        const created = await dispatchSmsLog(
+          {
+            record: item.record,
+            cattle: item.cattle,
+            daysRemaining: item.daysRemaining,
+            trigger: 'auto_24h',
+          },
+          runningLogs
+        );
+        if (created) {
+          runningLogs = [created, ...runningLogs];
+          createdList.push(created);
+        }
+      }
+      if (createdList.length > 0) {
+        setSmsLogs(runningLogs);
+        setActiveSmsPreview(createdList[0]);
+        setSmsStatusMessage(
+          `${createdList.length}টি আগামীকালের টিকার জন্য সিমুলেটেড SMS পাঠানো হয়েছে।`
+        );
+      } else {
+        const existingLog = smsLogs.find(
+          (l) =>
+            tomorrowItems[0].record.id === l.healthRecordId &&
+            tomorrowItems[0].record.nextDueDate === l.dueDate
+        );
+        if (existingLog) setActiveSmsPreview(existingLog);
+        setSmsStatusMessage(
+          'আগামীকালের সব টিকার জন্য ২৪ ঘণ্টার SMS আগেই পাঠানো হয়েছে।'
+        );
+      }
+    } finally {
+      setSmsSendingId(null);
+    }
+  }
+
+  async function handleSendTestSmsForRecord(
+    record: HealthRecord,
+    cattle?: CattleProfile,
+    scrollToPanel = false
+  ) {
+    if (!SMS_PHONE_REGEX.test(smsPhone.trim())) return;
+    setSmsSendingId(record.id);
+    try {
+      const daysRemaining = record.nextDueDate ? getDaysUntil(record.nextDueDate, todayStr) : null;
+      const created = await dispatchSmsLog(
+        {
+          record,
+          cattle,
+          daysRemaining,
+          trigger: 'manual_test',
+        },
+        smsLogs
+      );
+      if (created) {
+        setSmsLogs([created, ...smsLogs]);
+        setActiveSmsPreview(created);
+        setSmsStatusMessage(
+          `${cattle?.tagNumber ?? 'পশু'} এর জন্য টেস্ট সিমুলেটেড SMS পাঠানো হয়েছে (${smsPhone.trim()})।`
+        );
+        if (scrollToPanel) {
+          const el = document.getElementById('sms-reminders');
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    } finally {
+      setSmsSendingId(null);
+    }
+  }
+
+  async function handleSendDemoSms() {
+    if (!SMS_PHONE_REGEX.test(smsPhone.trim())) return;
+    const sampleSchedule =
+      dueIn24hItems.find((i) => i.daysRemaining === 1) ?? enrichedSchedules[0];
+    if (sampleSchedule) {
+      await handleSendTestSmsForRecord(sampleSchedule.record, sampleSchedule.cattle);
+      return;
+    }
+    const sampleCattle = cattleList[0];
+    const tomorrow = addDaysToDate(todayStr, 1);
+    const demoRecord: HealthRecord = {
+      id: 'demo_24h',
+      cattleId: sampleCattle?.id ?? 'demo_cattle',
+      farmId: sampleCattle?.farmId ?? 'f1',
+      ownerId: ownerId ?? 'local',
+      type: 'vaccine',
+      title: 'খুরা রোগ (FMD) টিকা',
+      date: todayStr,
+      nextDueDate: tomorrow,
+    };
+    setSmsSendingId('demo');
+    try {
+      const created = await dispatchSmsLog(
+        {
+          record: demoRecord,
+          cattle: sampleCattle,
+          daysRemaining: 1,
+          trigger: 'manual_test',
+        },
+        smsLogs
+      );
+      if (created) {
+        setSmsLogs([created, ...smsLogs]);
+        setActiveSmsPreview(created);
+        setSmsStatusMessage(
+          `ডেমো ২৪ ঘণ্টার সিমুলেটেড SMS পাঠানো হয়েছে (${smsPhone.trim()})।`
+        );
+      }
+    } finally {
+      setSmsSendingId(null);
+    }
+  }
+
+  async function handleDeleteSmsLog(id: string) {
+    await removeSmsLog(ownerId, id, smsLogs);
+    const next = smsLogs.filter((l) => l.id !== id);
+    setSmsLogs(next);
+    if (activeSmsPreview?.id === id) {
+      setActiveSmsPreview(null);
+    }
+  }
+
+  const galleryCattle = galleryCattleId ? cattleMap.get(galleryCattleId) ?? null : null;
+  const galleryPhotos = galleryCattle ? getPhotosForCattle(galleryCattle) : [];
+
+  const idCardCattle = idCardCattleId ? cattleMap.get(idCardCattleId) ?? null : null;
+  const idCardCoverPhoto = idCardCattle ? getPhotosForCattle(idCardCattle)[0]?.src ?? null : null;
+  const idCardSchedules = idCardCattle
+    ? enrichedSchedules.filter((item) => item.record.cattleId === idCardCattle.id)
+    : [];
+  const idCardHasOverdue = idCardSchedules.some((s) => s.urgency === 'overdue');
+  const idCardVerifyUrl =
+    idCardCattle && typeof window !== 'undefined'
+      ? `${window.location.origin}/dashboard/cattle?verify=${encodeURIComponent(
+          idCardCattle.qrCodeId
+        )}`
+      : idCardCattle
+      ? `https://ekhamari.app/verify/${idCardCattle.qrCodeId}`
+      : '';
 
   const certificateCattle = certificateCattleId ? cattleMap.get(certificateCattleId) ?? null : null;
   const certificateSchedules = certificateCattle
@@ -501,7 +1212,7 @@ export default function CattlePage() {
 
   return (
     <>
-      <div className={certificateCattle ? 'space-y-8 print:hidden' : 'space-y-8'}>
+      <div className={certificateCattle || idCardCattle ? 'space-y-8 print:hidden' : 'space-y-8'}>
       <div>
         <h1 className="text-2xl font-bold text-slate-900">পশুর ডিজিটাল প্রোফাইল ও QR</h1>
         <p className="text-sm text-slate-600 mt-1">
@@ -529,14 +1240,25 @@ export default function CattlePage() {
                 </p>
               </div>
             </div>
-            <a
-              href="#vaccination-schedule"
-              onClick={() => setScheduleFilter('reminders')}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-600 text-white hover:bg-amber-700 transition-colors self-start sm:self-auto"
-            >
-              <CalendarClock className="w-3.5 h-3.5" />
-              সব রিমাইন্ডার দেখুন
-            </a>
+            <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+              {dueIn24hItems.length > 0 && (
+                <a
+                  href="#sms-reminders"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-sky-600 text-white hover:bg-sky-700 transition-colors"
+                >
+                  <MessageSquareText className="w-3.5 h-3.5" />
+                  SMS সতর্কতা ({dueIn24hItems.length})
+                </a>
+              )}
+              <a
+                href="#vaccination-schedule"
+                onClick={() => setScheduleFilter('reminders')}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-600 text-white hover:bg-amber-700 transition-colors"
+              >
+                <CalendarClock className="w-3.5 h-3.5" />
+                সব রিমাইন্ডার দেখুন
+              </a>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -584,61 +1306,81 @@ export default function CattlePage() {
       {/* Add Cattle Form */}
       <form
         onSubmit={handleAdd}
-        className="bg-white rounded-2xl p-5 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
+        className="bg-white rounded-2xl p-5 border border-slate-200 space-y-4"
       >
-        <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">ট্যাগ নম্বর *</label>
-          <input
-            type="text"
-            placeholder="TAG-103"
-            value={tagNumber}
-            onChange={(e) => setTagNumber(e.target.value)}
-            required
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">নাম (ঐচ্ছিক)</label>
-          <input
-            type="text"
-            placeholder="যেমন: লালু"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">জাত</label>
-          <select
-            value={breed}
-            onChange={(e) => setBreed(e.target.value as CattleBreed)}
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">ট্যাগ নম্বর *</label>
+            <input
+              type="text"
+              placeholder="TAG-103"
+              value={tagNumber}
+              onChange={(e) => setTagNumber(e.target.value)}
+              required
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">নাম (ঐচ্ছিক)</label>
+            <input
+              type="text"
+              placeholder="যেমন: লালু"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">জাত</label>
+            <select
+              value={breed}
+              onChange={(e) => setBreed(e.target.value as CattleBreed)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
+            >
+              <option value="crossbred">সংকর জাত</option>
+              <option value="friesian">ফ্রিজিয়ান</option>
+              <option value="sahiwal">শাহীওয়াল</option>
+              <option value="brahma">ব্রাহমা</option>
+              <option value="local">দেশি</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">ওজন (কেজি)</label>
+            <input
+              type="number"
+              min={30}
+              value={weightKg}
+              onChange={(e) => setWeightKg(Number(e.target.value) || 100)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-50 transition-colors cursor-pointer"
           >
-            <option value="crossbred">সংকর জাত</option>
-            <option value="friesian">ফ্রিজিয়ান</option>
-            <option value="sahiwal">শাহীওয়াল</option>
-            <option value="brahma">ব্রাহমা</option>
-            <option value="local">দেশি</option>
-          </select>
+            <Plus className="w-4 h-4" />
+            {saving
+              ? draftPhotos.length > 0
+                ? 'ছবিসহ সেভ হচ্ছে...'
+                : 'সেভ হচ্ছে...'
+              : 'পশু যোগ করুন'}
+          </button>
         </div>
-        <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">ওজন (কেজি)</label>
-          <input
-            type="number"
-            min={30}
-            value={weightKg}
-            onChange={(e) => setWeightKg(Number(e.target.value) || 100)}
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+
+        <div className="pt-3 border-t border-slate-100">
+          <CattlePhotoUploader
+            photos={draftPhotos}
+            onChange={setDraftPhotos}
+            disabled={saving}
           />
         </div>
-        <button
-          type="submit"
-          disabled={saving}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-50 transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          {saving ? 'সেভ হচ্ছে...' : 'পশু যোগ করুন'}
-        </button>
+
+        {formNotice && (
+          <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-800">
+            {formNotice}
+          </div>
+        )}
       </form>
 
       {/* Cattle Cards */}
@@ -658,78 +1400,142 @@ export default function CattlePage() {
               (item) => item.urgency === 'overdue' || item.urgency === 'due_soon'
             );
             const nextScheduled = cattleReminders[0];
+            const cattlePhotos = getPhotosForCattle(c);
+            const coverPhoto = cattlePhotos[0] ?? null;
 
             return (
               <div
                 key={c.id}
                 className="bg-white rounded-2xl p-5 border border-slate-200 flex items-start justify-between gap-4"
               >
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                      {c.tagNumber}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
-                      <HeartPulse className="w-3.5 h-3.5" />
-                      সুস্থ
-                    </span>
-                    {urgentItem ? (
-                      <span
-                        className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full ${
-                          urgentItem.urgency === 'overdue'
-                            ? 'bg-rose-50 text-rose-700'
-                            : 'bg-amber-50 text-amber-700'
-                        }`}
+                <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGalleryNotice('');
+                      setGalleryCattleId(c.id);
+                    }}
+                    title={cattlePhotos.length > 0 ? 'ছবি গ্যালারি দেখুন' : 'ছবি যোগ করুন'}
+                    className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 hover:border-emerald-400 transition-colors shrink-0 group cursor-pointer"
+                  >
+                    {coverPhoto ? (
+                      <>
+                        <img
+                          src={coverPhoto.src}
+                          alt={c.name || c.tagNumber}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                        />
+                        <span className="absolute bottom-1 right-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-slate-900/75 text-white text-[10px] font-semibold">
+                          <Camera className="w-2.5 h-2.5" />
+                          {cattlePhotos.length}
+                        </span>
+                      </>
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 group-hover:text-emerald-600 transition-colors">
+                        <Camera className="w-5 h-5" />
+                        <span className="text-[10px] font-medium mt-0.5">ছবি যোগ</span>
+                      </div>
+                    )}
+                  </button>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                        {c.tagNumber}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                        <HeartPulse className="w-3.5 h-3.5" />
+                        সুস্থ
+                      </span>
+                      {urgentItem ? (
+                        <span
+                          className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full ${
+                            urgentItem.urgency === 'overdue'
+                              ? 'bg-rose-50 text-rose-700'
+                              : 'bg-amber-50 text-amber-700'
+                          }`}
+                        >
+                          <AlertTriangle className="w-3 h-3" />
+                          {urgentItem.urgency === 'overdue' ? 'টিকার মেয়াদ উত্তীর্ণ' : 'টিকা শীঘ্রই'}
+                        </span>
+                      ) : nextScheduled?.record.nextDueDate ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-sky-50 text-sky-700">
+                          <Syringe className="w-3 h-3" />
+                          পরবর্তী টিকা: {nextScheduled.record.nextDueDate}
+                        </span>
+                      ) : null}
+                    </div>
+                    <h3 className="text-lg font-bold text-slate-900 mt-2 truncate">
+                      {c.name ? `${c.name} (${BREED_LABELS[c.breed]})` : BREED_LABELS[c.breed]}
+                    </h3>
+                    <p className="text-sm text-slate-600 mt-1">
+                      ওজন: <strong>{c.weightKg} কেজি</strong> • বয়স: {c.ageMonths} মাস
+                      {c.dailyMilkLiters ? ` • দুধ: ${c.dailyMilkLiters} লি./দিন` : ''}
+                    </p>
+                    <div className="mt-3 flex items-center gap-3.5 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGalleryNotice('');
+                          setGalleryCattleId(c.id);
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-800 cursor-pointer"
                       >
-                        <AlertTriangle className="w-3 h-3" />
-                        {urgentItem.urgency === 'overdue' ? 'টিকার মেয়াদ উত্তীর্ণ' : 'টিকা শীঘ্রই'}
-                      </span>
-                    ) : nextScheduled?.record.nextDueDate ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-sky-50 text-sky-700">
-                        <Syringe className="w-3 h-3" />
-                        পরবর্তী টিকা: {nextScheduled.record.nextDueDate}
-                      </span>
-                    ) : null}
-                  </div>
-                  <h3 className="text-lg font-bold text-slate-900 mt-2">
-                    {c.name ? `${c.name} (${c.breed})` : c.breed}
-                  </h3>
-                  <p className="text-sm text-slate-600 mt-1">
-                    ওজন: <strong>{c.weightKg} কেজি</strong> • বয়স: {c.ageMonths} মাস
-                    {c.dailyMilkLiters ? ` • দুধ: ${c.dailyMilkLiters} লি./দিন` : ''}
-                  </p>
-                  <div className="mt-3 flex items-center gap-3.5 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={() => jumpToCattleSchedule(c.id)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
-                    >
-                      <Syringe className="w-3.5 h-3.5" />
-                      টিকা শিডিউল ({cattleReminders.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openCertificateModal(c.id, false)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:text-indigo-800"
-                    >
-                      <FileCheck2 className="w-3.5 h-3.5" />
-                      টিকা সনদ
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(c.id)}
-                      className="inline-flex items-center gap-1 text-xs text-rose-600 hover:text-rose-700"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      মুছে ফেলুন
-                    </button>
+                        <Camera className="w-3.5 h-3.5" />
+                        {cattlePhotos.length > 0
+                          ? `গ্যালারি (${cattlePhotos.length})`
+                          : 'ছবি যোগ করুন'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => jumpToCattleSchedule(c.id)}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer"
+                      >
+                        <Syringe className="w-3.5 h-3.5" />
+                        টিকা শিডিউল ({cattleReminders.length})
+                      </button>
+                      {(c.purpose === 'dairy' || c.gender === 'female') && (
+                        <button
+                          type="button"
+                          onClick={() => jumpToCattleMilkChart(c.id)}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:text-sky-800 cursor-pointer"
+                        >
+                          <Droplets className="w-3.5 h-3.5" />
+                          দুধের ধারা
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setIdCardCattleId(c.id)}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 hover:text-amber-800 cursor-pointer"
+                      >
+                        <IdCard className="w-3.5 h-3.5" />
+                        আইডি কার্ড
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openCertificateModal(c.id, false)}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer"
+                      >
+                        <FileCheck2 className="w-3.5 h-3.5" />
+                        টিকা সনদ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(c.id)}
+                        className="inline-flex items-center gap-1 text-xs text-rose-600 hover:text-rose-700 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        মুছে ফেলুন
+                      </button>
+                    </div>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => openCertificateModal(c.id, true)}
                   title="টিকা সনদ ও QR যাচাই খুলুন"
-                  className="text-center p-2.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition-colors shrink-0"
+                  className="text-center p-2.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition-colors shrink-0 cursor-pointer"
                 >
                   <QrCode className="w-10 h-10 text-slate-800 mx-auto" />
                   <p className="text-[10px] font-mono text-slate-500 mt-1">{c.qrCodeId}</p>
@@ -739,6 +1545,19 @@ export default function CattlePage() {
           })}
         </div>
       )}
+
+      {/* Daily Milk Production Trend Line Chart */}
+      <MilkProductionSection
+        id="milk-production"
+        ownerId={ownerId}
+        milkLogs={milkLogs}
+        onMilkLogsChange={setMilkLogs}
+        cattleList={cattleList}
+        todayStr={todayStr}
+        selectedCattleId={milkCattleFilter}
+        onSelectedCattleIdChange={setMilkCattleFilter}
+        showRecentTable
+      />
 
       {/* Vaccination Schedule Management Section */}
       <section id="vaccination-schedule" className="pt-2 space-y-5">
@@ -891,28 +1710,57 @@ export default function CattlePage() {
         </form>
 
         {/* Filter Bar */}
-        <div className="bg-white rounded-2xl p-3.5 border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="inline-flex gap-1 p-1 rounded-xl bg-slate-100 self-start">
-            <button
-              type="button"
-              onClick={() => setScheduleFilter('all')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                scheduleFilter === 'all' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600'
-              }`}
-            >
-              সব শিডিউল ({enrichedSchedules.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setScheduleFilter('reminders')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                scheduleFilter === 'reminders'
-                  ? 'bg-white text-amber-700 shadow-xs'
-                  : 'text-slate-600'
-              }`}
-            >
-              জরুরি রিমাইন্ডার ({reminderItems.length})
-            </button>
+        <div className="bg-white rounded-2xl p-3.5 border border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex gap-1 p-1 rounded-xl bg-slate-100 self-start">
+              <button
+                type="button"
+                onClick={() => setScheduleFilter('all')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  scheduleFilter === 'all' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                সব শিডিউল ({enrichedSchedules.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setScheduleFilter('reminders')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  scheduleFilter === 'reminders'
+                    ? 'bg-white text-amber-700 shadow-xs'
+                    : 'text-slate-600'
+                }`}
+              >
+                জরুরি রিমাইন্ডার ({reminderItems.length})
+              </button>
+            </div>
+
+            <div className="inline-flex gap-1 p-1 rounded-xl bg-slate-100 self-start" role="group" aria-label="ভিউ পরিবর্তন">
+              <button
+                type="button"
+                onClick={() => setScheduleViewMode('list')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  scheduleViewMode === 'list'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <List className="w-3.5 h-3.5" />
+                তালিকা
+              </button>
+              <button
+                type="button"
+                onClick={() => setScheduleViewMode('calendar')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  scheduleViewMode === 'calendar'
+                    ? 'bg-white text-emerald-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <CalendarDays className="w-3.5 h-3.5" />
+                ক্যালেন্ডার
+              </button>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -979,8 +1827,21 @@ export default function CattlePage() {
           </div>
         </div>
 
-        {/* Schedule List */}
-        {visibleSchedules.length === 0 ? (
+        {/* Schedule Calendar or List View */}
+        {scheduleViewMode === 'calendar' ? (
+          <VaccinationCalendar
+            schedules={visibleSchedules}
+            todayStr={todayStr}
+            breedLabels={BREED_LABELS}
+            smsSentKeySet={smsSentKeySet}
+            smsPhone={smsPhone}
+            smsSendingId={smsSendingId}
+            onSendTestSms={(rec, cattle) => handleSendTestSmsForRecord(rec, cattle, true)}
+            onCompleteAndReschedule={handleCompleteAndReschedule}
+            onOpenCertificate={(cattleId) => openCertificateModal(cattleId, false)}
+            onDeleteRecord={handleDeleteHealthRecord}
+          />
+        ) : visibleSchedules.length === 0 ? (
           <div className="bg-white rounded-2xl p-8 border border-slate-200 text-center text-sm text-slate-500">
             এই ফিল্টারে কোনো টিকা শিডিউল পাওয়া যায়নি।
           </div>
@@ -1020,6 +1881,14 @@ export default function CattlePage() {
                         {daysRemaining} দিন পর নির্ধারিত
                       </span>
                     )}
+                    {daysRemaining === 1 && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800">
+                        <MessageSquareText className="w-3 h-3" />
+                        {smsSentKeySet.has(`${record.id}__${record.nextDueDate ?? ''}`)
+                          ? 'SMS পাঠানো হয়েছে'
+                          : 'SMS নির্ধারিত (২৪ ঘণ্টা)'}
+                      </span>
+                    )}
                   </div>
 
                   <h4 className="text-sm font-bold text-slate-900">{record.title}</h4>
@@ -1036,7 +1905,17 @@ export default function CattlePage() {
                   {record.notes && <p className="text-xs text-slate-500">{record.notes}</p>}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                  <button
+                    type="button"
+                    disabled={!SMS_PHONE_REGEX.test(smsPhone.trim()) || smsSendingId !== null}
+                    onClick={() => handleSendTestSmsForRecord(record, cattle, true)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 text-xs font-semibold hover:bg-sky-100 disabled:opacity-50 transition-colors"
+                    title="সিমুলেটেড টেস্ট SMS পাঠান"
+                  >
+                    <MessageSquareText className="w-3.5 h-3.5" />
+                    টেস্ট SMS
+                  </button>
                   <button
                     type="button"
                     onClick={() => handleCompleteAndReschedule(record)}
@@ -1059,6 +1938,27 @@ export default function CattlePage() {
           </div>
         )}
       </section>
+
+      {/* Simulated 24-Hour SMS Reminder System */}
+      <SmsReminderPanel
+        ownerId={ownerId}
+        enabled={smsEnabled}
+        onToggleEnabled={handleToggleSmsEnabled}
+        phoneNumber={smsPhone}
+        onPhoneNumberChange={handleSmsPhoneChange}
+        smsLogs={smsLogs}
+        dueIn24hItems={dueIn24hItems}
+        sentKeySet={smsSentKeySet}
+        sendingId={smsSendingId}
+        activePreview={activeSmsPreview}
+        onDismissPreview={() => setActiveSmsPreview(null)}
+        onSelectPreview={(log) => setActiveSmsPreview(log)}
+        onRun24hCheck={handleRun24hCheck}
+        onSendTestForRecord={(rec, cattle) => handleSendTestSmsForRecord(rec, cattle, false)}
+        onSendDemoAlert={handleSendDemoSms}
+        onDeleteLog={handleDeleteSmsLog}
+        statusMessage={smsStatusMessage}
+      />
     </div>
 
       {/* Printable Vaccination Certificate Modal */}
@@ -1071,14 +1971,14 @@ export default function CattlePage() {
         >
           <div className="bg-white w-full max-w-3xl rounded-2xl border border-slate-200 shadow-2xl overflow-hidden my-auto print:shadow-none print:border print:border-slate-300 print:rounded-none print:max-w-none">
             {/* Modal Controls (hidden in print) */}
-            <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3 print:hidden">
+            <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 print:hidden">
               <div className="flex items-center gap-2">
                 <FileCheck2 className="w-5 h-5 text-emerald-600" />
                 <span className="text-sm font-bold text-slate-900">
                   ডিজিটাল টিকা সনদ ও QR যাচাই
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setVerifiedViaQr(true)}
@@ -1086,6 +1986,24 @@ export default function CattlePage() {
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
                   QR যাচাই করুন
+                </button>
+                <button
+                  type="button"
+                  disabled={downloadingPdf}
+                  onClick={handleDownloadCertificatePdf}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-60 transition-colors"
+                >
+                  {downloadingPdf ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      PDF তৈরি হচ্ছে...
+                    </>
+                  ) : (
+                    <>
+                      <Download className="w-3.5 h-3.5" />
+                      PDF ডাউনলোড
+                    </>
+                  )}
                 </button>
                 <button
                   type="button"
@@ -1106,8 +2024,14 @@ export default function CattlePage() {
               </div>
             </div>
 
+            {pdfError && (
+              <div className="mx-6 mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700 print:hidden">
+                {pdfError}
+              </div>
+            )}
+
             {/* Printable Certificate Body */}
-            <div className="p-6 sm:p-8 space-y-6">
+            <div ref={certificateRef} className="bg-white p-6 sm:p-8 space-y-6">
               {/* Official Header */}
               <div className="border-b-2 border-emerald-600 pb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
@@ -1308,6 +2232,41 @@ export default function CattlePage() {
             </div>
           </div>
         </div>
+      )}
+      {/* Printable Cattle ID Card Modal */}
+      {idCardCattle && (
+        <CattleIdCardModal
+          cattle={idCardCattle}
+          coverPhotoUrl={idCardCoverPhoto}
+          farmName={profile?.name ? `${profile.name}-এর খামার` : undefined}
+          verifyUrl={idCardVerifyUrl}
+          issueDate={todayStr}
+          vaccineCount={idCardSchedules.length}
+          hasOverdueVaccine={idCardHasOverdue}
+          onClose={() => setIdCardCattleId(null)}
+          onOpenGallery={() => {
+            const targetId = idCardCattle.id;
+            setIdCardCattleId(null);
+            setGalleryNotice('');
+            setGalleryCattleId(targetId);
+          }}
+        />
+      )}
+      {/* Cattle Photo Gallery Modal */}
+      {galleryCattle && (
+        <CattlePhotoGalleryModal
+          cattle={galleryCattle}
+          photos={galleryPhotos}
+          uploading={galleryUploading}
+          notice={galleryNotice}
+          onClose={() => {
+            setGalleryCattleId(null);
+            setGalleryNotice('');
+          }}
+          onAddDraftPhotos={handleGalleryAddPhotos}
+          onSetCover={handleGallerySetCover}
+          onDeletePhoto={handleGalleryDeletePhoto}
+        />
       )}
     </>
   );

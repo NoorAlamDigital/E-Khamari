@@ -8,9 +8,12 @@ import {
   QrCode,
   ArrowRight,
   ShieldCheck,
-  Sprout,
+  Smartphone,
+  Wifi,
+  Zap,
 } from 'lucide-react';
-import { InstallAppButton } from '@/components/InstallAppButton';
+import { HomeHeader } from '@/components/home-header';
+import { PwaInstallButton } from '@/components/pwa-install-button';
 
 const PORTALS = [
   {
@@ -67,35 +70,7 @@ export default function HomePage() {
   return (
     <div className="min-h-screen flex flex-col">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center">
-              <Sprout className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="font-bold text-base sm:text-lg tracking-tight text-slate-900">e-KHAMARI</span>
-              <span className="hidden sm:inline-block ml-2 text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                স্মার্ট খামারি
-              </span>
-            </div>
-          </div>
-
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
-            <a href="#portals" className="hover:text-emerald-700 transition-colors">
-              ৬টি পোর্টাল
-            </a>
-            <a href="#core" className="hover:text-emerald-700 transition-colors">
-              কোর ফিচার
-            </a>
-            <Link href="/dashboard/ration" className="hover:text-emerald-700 transition-colors">
-              রেশন ক্যালকুলেটর
-            </Link>
-          </nav>
-
-          <InstallAppButton />
-        </div>
-      </header>
+      <HomeHeader />
 
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-900 text-white">
@@ -200,11 +175,75 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* App Download CTA Section */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 w-full">
+        <div className="rounded-3xl bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-900 text-white p-7 sm:p-10 lg:p-12 shadow-xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 max-w-2xl">
+            <img
+              src="/pwa-192x192.png"
+              alt="e-KHAMARI App Icon"
+              className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white p-1.5 shadow-lg shrink-0"
+            />
+            <div className="space-y-2.5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-amber-300">
+                Progressive Web App (PWA)
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-extrabold leading-tight">
+                e-KHAMARI অ্যাপ আপনার ফোনে ইনস্টল করুন
+              </h2>
+              <p className="text-sm text-emerald-100 leading-relaxed">
+                প্লে স্টোর ছাড়াই সরাসরি আপনার মোবাইল বা কম্পিউটারের হোম স্ক্রিনে ইনস্টল করে
+                দ্রুত, নিরাপদ ও অফলাইন-সাপোর্টসহ খামার পরিচালনা করুন।
+              </p>
+              <div className="flex flex-wrap gap-3 pt-1 text-xs font-medium text-emerald-50">
+                <span className="inline-flex items-center gap-1.5">
+                  <Smartphone className="w-3.5 h-3.5 text-amber-300" />
+                  Android, iOS ও Desktop
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Wifi className="w-3.5 h-3.5 text-amber-300" />
+                  অফলাইন সাপোর্ট
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5 text-amber-300" />
+                  দ্রুত ও হালকা
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto shrink-0">
+            <PwaInstallButton
+              label="Install App"
+              variant="light"
+              className="px-6 py-3 text-sm font-bold rounded-xl"
+            />
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white/10 border border-white/25 text-white text-sm font-semibold hover:bg-white/20 transition-colors whitespace-nowrap"
+            >
+              ড্যাশবোর্ডে যান
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
       {/* Footer */}
       <footer className="mt-auto bg-slate-900 text-slate-400 py-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm">
-          <p>© ২০২৬ e-KHAMARI (স্মার্ট খামারি) — SFAS Agro Products</p>
-          <p>Developed with Next.js, Node.js & Firebase</p>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-center sm:text-left">
+          <p>© ২০২৬ e-KHAMARI (স্মার্ট খামারি). সর্বস্বত্ব সংরক্ষিত।</p>
+          <p className="text-slate-400">
+            Developed by{' '}
+            <a
+              href="https://web.facebook.com/DigitalIntelligenceLab/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold tracking-wide text-slate-100 hover:text-amber-300 transition-colors underline decoration-slate-600 underline-offset-4 hover:decoration-amber-300"
+            >
+              NOOR ALAM &amp; DIGITAL INTELLIGENCE LAB
+            </a>
+          </p>
         </div>
       </footer>
     </div>

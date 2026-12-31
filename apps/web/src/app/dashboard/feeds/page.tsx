@@ -1,8 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FeedCategory, FeedProduct } from '@ekhamari/shared';
 import { ShoppingBag, Users, MapPin, CheckCircle2, Search } from 'lucide-react';
+import { GroupBuyCalculator } from '@/components/group-buy-calculator';
+import { InventoryStockPanel } from '@/components/inventory-stock-panel';
+import { useInventoryAlerts } from '@/lib/inventory-context';
 
 const INITIAL_FEEDS: FeedProduct[] = [
   {
@@ -72,11 +75,29 @@ const CATEGORY_LABELS: Record<FeedCategory | 'all', string> = {
 };
 
 export default function FeedsPage() {
+  const { restockMatchingName, restockMatchingBatch } = useInventoryAlerts();
   const [feeds, setFeeds] = useState<FeedProduct[]>(INITIAL_FEEDS);
   const [category, setCategory] = useState<FeedCategory | 'all'>('all');
   const [search, setSearch] = useState('');
   const [joinedIds, setJoinedIds] = useState<Record<string, number>>({});
   const [notice, setNotice] = useState('');
+  const noticeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+      }
+    };
+  }, []);
+
+  function flashNotice(message: string, ms = 4500) {
+    setNotice(message);
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+    }
+    noticeTimerRef.current = window.setTimeout(() => setNotice(''), ms);
+  }
 
   const filtered = feeds.filter((f) => {
     const matchCat = category === 'all' || f.category === category;
@@ -95,9 +116,50 @@ export default function FeedsPage() {
     setJoinedIds((prev) => ({ ...prev, [id]: (prev[id] ?? 0) + qty }));
     const item = feeds.find((f) => f.id === id);
     if (item) {
-      setNotice(`"${item.name}"-এর যৌথ ক্রয়ে ${qty} ${item.unit} বুকিং যুক্ত হয়েছে।`);
-      setTimeout(() => setNotice(''), 4000);
+      void restockMatchingName('feed', item.name, qty).then((restocked) => {
+        flashNotice(
+          restocked
+            ? `"${item.name}"-এর যৌথ ক্রয়ে ${qty} ${item.unit} বুকিং যুক্ত ও ইনভেন্টরি স্টক আপডেট হয়েছে।`
+            : `"${item.name}"-এর যৌথ ক্রয়ে ${qty} ${item.unit} বুকিং যুক্ত হয়েছে।`,
+          4000
+        );
+      });
     }
+  }
+
+  function applyCalculatedOrder(lines: Array<{ feedId: string; qty: number }>) {
+    if (lines.length === 0) return;
+    const qtyById = new Map(lines.map((l) => [l.feedId, l.qty]));
+    const batchEntries: Array<{ name: string; qty: number }> = [];
+    for (const line of lines) {
+      const feed = feeds.find((f) => f.id === line.feedId);
+      if (feed && line.qty > 0) {
+        batchEntries.push({ name: feed.name, qty: line.qty });
+      }
+    }
+
+    setFeeds((prev) =>
+      prev.map((f) => {
+        const addQty = qtyById.get(f.id);
+        return addQty ? { ...f, joinedQty: f.joinedQty + addQty } : f;
+      })
+    );
+    setJoinedIds((prev) => {
+      const next = { ...prev };
+      for (const line of lines) {
+        next[line.feedId] = (next[line.feedId] ?? 0) + line.qty;
+      }
+      return next;
+    });
+    const totalUnits = lines.reduce((sum, l) => sum + l.qty, 0);
+    void restockMatchingBatch('feed', batchEntries).then(({ matchedCount }) => {
+      flashNotice(
+        matchedCount > 0
+          ? `ক্যালকুলেটরের হিসাব অনুযায়ী ${lines.length}টি পণ্যের মোট ${totalUnits} ইউনিট যৌথ ক্রয়ে যুক্ত ও ${matchedCount}টি ইনভেন্টরি আইটেমের স্টক আপডেট হয়েছে।`
+          : `ক্যালকুলেটরের হিসাব অনুযায়ী ${lines.length}টি পণ্যের মোট ${totalUnits} ইউনিট যৌথ ক্রয়ে যুক্ত হয়েছে।`,
+        5000
+      );
+    });
   }
 
   return (
@@ -118,6 +180,12 @@ export default function FeedsPage() {
           {notice}
         </div>
       )}
+
+      {/* Feed Inventory & Low Stock Alerts */}
+      <InventoryStockPanel scope="feed" id="inventory-stock" />
+
+      {/* Interactive Group Buying Cost Calculator */}
+      <GroupBuyCalculator feeds={feeds} onApplyOrder={applyCalculatedOrder} />
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">

@@ -6,6 +6,7 @@ import {
   getDocFromServer,
   type Firestore,
 } from 'firebase/firestore';
+import { getStorage, type FirebaseStorage } from 'firebase/storage';
 import appletConfig from '../../../../firebase-applet-config.json';
 
 const firebaseConfig = {
@@ -27,9 +28,12 @@ export const isFirebaseConfigured = Boolean(
     firebaseConfig.appId
 );
 
+export const firebaseStorageBucket = firebaseConfig.storageBucket || '';
+
 let appInstance: FirebaseApp | null = null;
 let authInstance: Auth | null = null;
 let dbInstance: Firestore | null = null;
+let storageInstance: FirebaseStorage | null = null;
 let connectionTested = false;
 
 export const googleProvider = new GoogleAuthProvider();
@@ -59,6 +63,15 @@ export function getFirebaseDb(): Firestore | null {
       : getFirestore(app);
   }
   return dbInstance;
+}
+
+export function getFirebaseStorage(): FirebaseStorage | null {
+  const app = ensureFirebaseApp();
+  if (!app || !firebaseConfig.storageBucket) return null;
+  if (!storageInstance) {
+    storageInstance = getStorage(app);
+  }
+  return storageInstance;
 }
 
 async function testConnection() {

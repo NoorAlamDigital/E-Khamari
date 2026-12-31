@@ -1,5 +1,9 @@
 import Link from 'next/link';
 import { Calculator, QrCode, Wallet, ArrowRight, Activity } from 'lucide-react';
+import { DashboardMilkTrend } from '@/components/dashboard-milk-trend';
+import { DashboardLowStockBanner } from '@/components/dashboard-low-stock-banner';
+import { DailyFarmTasks } from '@/components/daily-farm-tasks';
+import { FarmerFeedbackPanel } from '@/components/farmer-feedback';
 
 export default function DashboardPage() {
   const stats = [
@@ -28,6 +32,15 @@ export default function DashboardPage() {
           </div>
         ))}
       </div>
+
+      {/* Low Stock Alert Notification Banner */}
+      <DashboardLowStockBanner />
+
+      {/* Daily Farm Task Checklist */}
+      <DailyFarmTasks />
+
+      {/* Daily Milk Production Trend Line Chart */}
+      <DashboardMilkTrend />
 
       {/* Quick Actions */}
       <div>
@@ -79,6 +92,9 @@ export default function DashboardPage() {
           </Link>
         </div>
       </div>
+
+      {/* Farmer Review & Upgrade Feedback */}
+      <FarmerFeedbackPanel />
     </div>
   );
 }

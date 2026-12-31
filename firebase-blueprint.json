@@ -328,6 +328,329 @@
         }
       },
       "required": ["farmId", "ownerId", "type", "category", "amountBdt", "description", "date"]
+    },
+    "SmsAlertLog": {
+      "title": "SmsAlertLog",
+      "description": "Simulated 24-hour vaccination SMS reminder delivery log owned by a farmer.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "healthRecordId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "cattleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "cattleTag": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "cattleName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "vaccineTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "dueDate": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "phoneNumber": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 25,
+          "pattern": "^[0-9+\\-\\s()]{6,25}$"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "sentAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "trigger": {
+          "type": "string",
+          "enum": ["auto_24h", "manual_test"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["delivered_simulated"]
+        }
+      },
+      "required": [
+        "ownerId",
+        "healthRecordId",
+        "cattleId",
+        "cattleTag",
+        "vaccineTitle",
+        "dueDate",
+        "phoneNumber",
+        "message",
+        "sentAt",
+        "trigger",
+        "status"
+      ]
+    },
+    "MilkProductionLog": {
+      "title": "MilkProductionLog",
+      "description": "Daily morning and evening milk production record for a head of cattle.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "cattleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "cattleTag": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "cattleName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "date": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "morningLiters": {
+          "type": "number"
+        },
+        "eveningLiters": {
+          "type": "number"
+        },
+        "totalLiters": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        }
+      },
+      "required": [
+        "ownerId",
+        "cattleId",
+        "cattleTag",
+        "date",
+        "morningLiters",
+        "eveningLiters",
+        "totalLiters"
+      ]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Tracked animal feed or farm equipment stock item with low-stock reorder threshold.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "type": {
+          "type": "string",
+          "enum": ["feed", "equipment"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "currentQty": {
+          "type": "number"
+        },
+        "reorderLevel": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "supplierName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "alertDismissed": {
+          "type": "boolean"
+        },
+        "lastRestockedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "type",
+        "name",
+        "category",
+        "currentQty",
+        "reorderLevel",
+        "unit",
+        "updatedAt"
+      ]
+    },
+    "FarmTask": {
+      "title": "FarmTask",
+      "description": "Recurring daily farm chore item for feeding, cleaning, milking, and general care.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "enum": ["feeding", "cleaning", "milking", "other"]
+        },
+        "timeSlot": {
+          "type": "string",
+          "enum": ["morning", "afternoon", "evening", "anytime"]
+        },
+        "scheduledTime": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "assignedTo": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "lastCompletedDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "completedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "category",
+        "timeSlot",
+        "createdAt"
+      ]
+    },
+    "UserFeedback": {
+      "title": "UserFeedback",
+      "description": "Farmer review, bug report, feature request, or upgrade suggestion submitted from the dashboard.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "userName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "contact": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "rating": {
+          "type": "integer"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["appreciation", "issue", "feature_request", "upgrade"]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1200
+        },
+        "pagePath": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["submitted", "reviewed", "planned"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "rating",
+        "category",
+        "message",
+        "status",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -354,6 +677,26 @@
     "/ledger/{entryId}": {
       "schema": { "$ref": "#/entities/LedgerEntry" },
       "description": "Owner-scoped income and expense ledger entries."
+    },
+    "/smsLogs/{logId}": {
+      "schema": { "$ref": "#/entities/SmsAlertLog" },
+      "description": "Owner-scoped simulated SMS vaccination reminder delivery logs."
+    },
+    "/milkLogs/{logId}": {
+      "schema": { "$ref": "#/entities/MilkProductionLog" },
+      "description": "Owner-scoped daily milk production trend records."
+    },
+    "/inventoryItems/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Owner-scoped animal feed and farm equipment inventory items for low-stock alerts."
+    },
+    "/farmTasks/{taskId}": {
+      "schema": { "$ref": "#/entities/FarmTask" },
+      "description": "Owner-scoped daily farm chore checklist items."
+    },
+    "/userFeedbacks/{feedbackId}": {
+      "schema": { "$ref": "#/entities/UserFeedback" },
+      "description": "Owner-scoped farmer reviews, bug reports, feature requests, and upgrade suggestions."
     }
   }
 }

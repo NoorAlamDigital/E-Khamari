@@ -1,8 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { EquipmentCategory, EquipmentItem } from '@ekhamari/shared';
 import { Wrench, MapPin, ShieldCheck, Search, ShoppingCart, CheckCircle2 } from 'lucide-react';
+import { InventoryStockPanel } from '@/components/inventory-stock-panel';
+import { useInventoryAlerts } from '@/lib/inventory-context';
 
 const INITIAL_EQUIPMENT: EquipmentItem[] = [
   {
@@ -69,9 +71,28 @@ interface OrderItem {
 }
 
 export default function EquipmentPage() {
+  const { restockMatchingName } = useInventoryAlerts();
   const [category, setCategory] = useState<EquipmentCategory | 'all'>('all');
   const [search, setSearch] = useState('');
   const [orders, setOrders] = useState<OrderItem[]>([]);
+  const [notice, setNotice] = useState('');
+  const noticeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+      }
+    };
+  }, []);
+
+  function flashNotice(message: string) {
+    setNotice(message);
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+    }
+    noticeTimerRef.current = window.setTimeout(() => setNotice(''), 4000);
+  }
 
   const filtered = INITIAL_EQUIPMENT.filter((item) => {
     const matchCat = category === 'all' || item.category === category;
@@ -91,6 +112,13 @@ export default function EquipmentPage() {
       },
       ...prev,
     ]);
+    void restockMatchingName('equipment', item.name, 1).then((restocked) => {
+      flashNotice(
+        restocked
+          ? `"${item.name}"-এর অর্ডার রিকোয়েস্ট পাঠানো হয়েছে এবং ইনভেন্টরি স্টক +১ আপডেট হয়েছে।`
+          : `"${item.name}"-এর অর্ডার রিকোয়েস্ট পাঠানো হয়েছে।`
+      );
+    });
   }
 
   return (
@@ -104,6 +132,16 @@ export default function EquipmentPage() {
           আধুনিক খামারের যন্ত্রপাতি ও সরঞ্জাম তুলনা করুন এবং সরাসরি অর্ডার রিকোয়েস্ট পাঠান
         </p>
       </div>
+
+      {notice && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800 flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          {notice}
+        </div>
+      )}
+
+      {/* Equipment Inventory & Low Stock Alerts */}
+      <InventoryStockPanel scope="equipment" id="inventory-stock" />
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
