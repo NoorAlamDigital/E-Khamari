@@ -36,7 +36,8 @@ E-Khamari/
 ├── packages/
 │   └── shared/              # Shared types & Smart Ration Calculator
 ├── docs/
-│   └── ARCHITECTURE.md      # System schema & development roadmap
+│   ├── ARCHITECTURE.md      # System schema & development roadmap
+│   └── DOCUMENTATION.md     # Full web & app documentation
 ├── firebase.json
 ├── firestore.indexes.json
 └── firestore.rules
